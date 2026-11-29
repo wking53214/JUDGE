@@ -30,6 +30,12 @@ history.
 - Documentation only, no code. The README no longer says the pinned CNS is `v2.2.0` (it is `v2.3.0`, as `pyproject.toml` says), and KNOWN DEFECTS gains item 4: look-alike folder names, `text_only: true` beside `exit_code: 0` and a space-padded `unmeasured` entry are ACCEPTed (reproduced 2026-11-11, parked, not fixed). No test was edited.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
+## [0.25.0] - 2026-11-29
+
+### Changed
+
+- Skips for a missing optional package no longer hold a code change that does not touch it (the owner's decision of 2026-11-29, from the CIRCUIT benchmark: tqdm's pandas and keras tests, skipped because those packages were absent, held every change). The suite run's `skip_reasons` (Warden's pytest runner: each skipped test's id and pytest's message) is read, and `skip_reasons` joins `ROW_ATTRIBUTES` and the command line's suite fields. The "some tests did not run" hold is lifted only when nothing was xfailed, the tests are named, every skipped test has a message and the messages and the named skips agree, every message is pytest's `could not import 'X'`, every changed code file can be read and none names one of those packages as a word. The ACCEPT then carries a reason naming the packages and saying that what those tests check was not measured. An unreadable `skip_reasons` is unknown. New `tests/test_missing_package_skips.py`; no test edited.
+
 ## [0.24.0] - 2026-11-29
 
 ### Changed

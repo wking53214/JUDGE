@@ -62,7 +62,10 @@ THE RULES, in order. The first group that fires decides.
       (a missing floor is never read as zero; only a floor of 0 given on purpose
       is allowed, and the reason says so), or ASSAY lists no failure modes at all
     Ghost's baseline report is missing, so suppressed findings are unknown
-    some tests did not run before, and code was changed
+    some tests did not run before, and code was changed, unless every one was
+      skipped by pytest.importorskip for a package that is not installed, the
+      skips agree with the tests by name, none was xfailed and no changed code
+      file names one of those packages (since 0.25.0; the ACCEPT then says so)
     the Warden reports a check that never ran (anything but 'judge')
     the labels in edit_sources (where each listed edit came from) contradict the
       edits: not one per edit, a cycle that applied nothing, an applied cycle with
@@ -535,6 +538,7 @@ ROW_ATTRIBUTES = frozenset({
     "target", "scope", "changed", "cycles", "declined", "judging_files_touched", "suite_before", "suite_after",
     "ghost_before", "ghost_after", "ghost_severity", "unmeasured", "swizzle_proofs", "attacks", "assay", "finisher_ran",
     "ghost_baseline_before", "ghost_baseline_after", "ghost_baseline", "edit_sources", "claim_test",
+    "skip_reasons",
     "ran", "reason", "text_only", "xpassed", "test_outcomes", "failed_ids", *_SUITE_COUNTS, *_EXIT_NAMES, *_FORGED_NAMES,
 })
 #: The words a suite may give for one test's outcome (0.16.0), and the count each one must agree with.
@@ -615,6 +619,15 @@ class _Suite:
         # not used to decide anything, but it must agree with the counts: a list that names a failure while the counts
         # say none failed, or names more failures than the counts hold, contradicts itself. A shorter list is allowed,
         # because Warden keeps only the first ten and keeps none when its plugin's file was garbled.
+        # 0.25.0: Warden's pytest runner gives pytest's own message for each skipped test. A shape the Judge does not
+        # know is unreadable, never "not given".
+        self.skip_reasons: dict[str, str] | None = None
+        why = getattr(run, "skip_reasons", None)
+        if why is not None:
+            if not isinstance(why, (tuple, list)) or not all(
+                    isinstance(e, (tuple, list)) and len(e) == 2 and all(isinstance(x, str) for x in e) for e in why):
+                raise _Unreadable(f"{name}.skip_reasons is not a list of (test id, message) pairs")
+            self.skip_reasons = {tid: msg for tid, msg in why}
         self.failed_ids_mismatch = ""
         ids = getattr(run, "failed_ids", None)
         if ids is not None:
@@ -1202,9 +1215,16 @@ def _decide(e: Evidence) -> Verdict:
         reasons.append(f"these checks never ran: {', '.join(odd)}")
     if link_missing:
         reasons.append(link_missing)
+    skip_note = ""
     if (before is not None and before.not_run > 0
             and any(not p.strip().lower().endswith(_PROSE) and k.strip().lower() in _EDIT_KINDS for p, k in changed)):
-        reasons.append("some tests did not run, so a code change cannot be shown safe")
+        missing_pkgs = _only_missing_package_skips(before, target, changed)
+        if missing_pkgs:
+            skip_note = (f"{before.skipped} test(s) were skipped only because optional packages are not installed "
+                         f"({', '.join(missing_pkgs[:5])}), and no changed file names them; what those tests check "
+                         "was not measured")
+        else:
+            reasons.append("some tests did not run, so a code change cannot be shown safe")
     # Counts that come from printed text alone can be faked by the code under test, so they never
     # support a plain ACCEPT. The run is held as unverified instead.
     if any(s is not None and s.text_derived for s in (before, after)):
@@ -1215,7 +1235,7 @@ def _decide(e: Evidence) -> Verdict:
 
     return Verdict("ACCEPT", (_accept_sentence(
         len(changed), before, after, ghost_start, ghost_end, held, total, low_only, caught, modes, floor),
-        *((text_note,) if text_note else ()),
+        *((text_note,) if text_note else ()), *((skip_note,) if skip_note else ()),
         _claim_sentence(claim_sha) if claim_sha else NOT_A_CORRECTNESS_CHECK), NAME)
 
 
@@ -1286,6 +1306,47 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
         unknown.append(f"part of the claim test did not run on the final tree ({after['skipped']} skipped, "
                        f"{after['xfailed']} xfailed)")
     return [], unknown, ("" if unknown else sha)
+
+
+#: pytest's own message for `pytest.importorskip` when the module is not there (0.25.0).
+_IMPORTORSKIP = re.compile(r"^(?:Skipped: )?could not import '([A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z0-9_.]*)?'")
+
+
+def _only_missing_package_skips(before, target: object, changed) -> list[str]:
+    """The missing packages, when every test that did not run at the start was skipped by pytest.importorskip for a
+    package that is not installed and no changed code file names one of them; else [] (the hold stands). Needs the
+    tests by name and a skip message for each skip, none xfailed, and every changed code file readable (0.25.0, the
+    owner's decision of 2026-11-29, from the CIRCUIT benchmark: tqdm's pandas and keras tests held every change)."""
+    if before.xfailed or before.outcomes is None or before.skip_reasons is None:
+        return []
+    skipped = {t for t, w in before.outcomes.items() if w == "skipped"}
+    if len(skipped) != before.skipped or set(before.skip_reasons) != skipped:
+        return []
+    pkgs: set[str] = set()
+    for msg in before.skip_reasons.values():
+        m = _IMPORTORSKIP.match(msg)
+        if not m:
+            return []
+        pkgs.add(m.group(1))
+    if not isinstance(target, str) or not target or "\0" in target:
+        return []
+    try:
+        root = Path(target).resolve()
+    except (OSError, ValueError, RuntimeError):
+        return []
+    for path, kind in changed:
+        if path.strip().lower().endswith(_PROSE) or kind.strip().lower() == "delete":
+            continue
+        try:
+            real = (root / path.translate(_SLASH)).resolve()
+            if not real.is_relative_to(root) or not real.is_file() or real.stat().st_size > _EMBEDDED_READ_LIMIT:
+                return []
+            text = real.read_bytes().decode("utf-8", errors="replace")
+        except (OSError, ValueError, RuntimeError):
+            return []
+        if any(re.search(rf"\b{re.escape(p)}\b", text) for p in pkgs):
+            return []
+    return sorted(pkgs)
 
 
 def _claim_sentence(sha: str) -> str:

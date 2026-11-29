@@ -6,7 +6,7 @@ The third party that decides. It reads the evidence of a whole run and says ACCE
 
 One of the five repositories of the circuit (ghost_tools, SWIZZLE, ASSAY, JUDGE and WARDEN), a stack that improves code under human control; DRAFTER, BURNISH and WATCHER_MCU are released from the circuit by owner ruling (2026-10-29). Judge has one job: given the evidence a run produced, decide whether the run is acceptable, and say why. [Warden](https://github.com/wking53214/Warden) runs the loop and is the only one that writes files. When the loop is done, Warden hands Judge the evidence and does what the verdict says. Warden cannot say ACCEPT on its own.
 
-Version `0.24.0` (see `CHANGELOG.md`). Python 3.11 or newer. Its one runtime dependency is [CNS](https://github.com/wking53214/CNS), which defines the shared rows the Judge reads and returns (`cns.seat`) and the gate contract of the optional connector (`cns.gate`); the exact release tag is pinned in `pyproject.toml`. The Judge imports no Warden code. Warden is used only by the tests that seat the Judge in the real loop, as the test-time extra `warden`, pinned to a full commit in `pyproject.toml`; see "Testing against the pin" below. Since 0.21.0 an optional extra, `signed`, adds [SIGNET](https://github.com/wking53214/SIGNET) (pinned to a full commit), which lets the Judge check a signature on its evidence; without it a signed package is refused with a stated reason, so the runtime dependency is still CNS alone (see "Signed evidence").
+Version `0.25.0` (see `CHANGELOG.md`). Python 3.11 or newer. Its one runtime dependency is [CNS](https://github.com/wking53214/CNS), which defines the shared rows the Judge reads and returns (`cns.seat`) and the gate contract of the optional connector (`cns.gate`); the exact release tag is pinned in `pyproject.toml`. The Judge imports no Warden code. Warden is used only by the tests that seat the Judge in the real loop, as the test-time extra `warden`, pinned to a full commit in `pyproject.toml`; see "Testing against the pin" below. Since 0.21.0 an optional extra, `signed`, adds [SIGNET](https://github.com/wking53214/SIGNET) (pinned to a full commit), which lets the Judge check a signature on its evidence; without it a signed package is refused with a stated reason, so the runtime dependency is still CNS alone (see "Signed evidence").
 
 This is an experimental project kept by one person. The rules below are a first draft written to match the failures found so far. Read WHAT DOES NOT WORK / NOT PROVEN and KNOWN DEFECTS before you rely on a verdict.
 
@@ -62,7 +62,10 @@ recognised as a test, whatever language it is written in.
 - Prose (not code under a documentation grant): file names ending `.md`, `.rst`, `.txt`
 
 The "some tests did not run" rule (INSUFFICIENT when the starting suite had skipped or expected-to-fail tests) holds a change to any
-file that is not prose (since 0.10.0). Since 0.11.0 a written or replaced code file is also read from the project folder, and one that
+file that is not prose (since 0.10.0). Since 0.25.0 it does not hold when every test that did not run was skipped by
+`pytest.importorskip` for a package that is not installed (pytest's own message, which Warden's runner now records as
+`skip_reasons`), the skips agree with the tests by name, none was xfailed, and no changed code file names one of those packages; the
+ACCEPT then says which packages were missing and that what those tests check was not measured. Since 0.11.0 a written or replaced code file is also read from the project folder, and one that
 holds tests of its own is held for a named human like a test file. The marks, by extension: Rust `#[cfg(test)]`, `#[test]` or
 `#[x::test]`, or a code block in a `///` or `//!` doc comment; Python a `>>>` prompt, a `def test...`, a `class Test...`, or the
 word `doctest` or `unittest`; JavaScript and TypeScript `import.meta.vitest` or `Deno.test(`; Elixir an `iex>` prompt, `ExUnit` or
