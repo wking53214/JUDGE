@@ -75,7 +75,9 @@ THE RULES, in order. The first group that fires decides.
       #[cfg(test)], a Python doctest or test function, a Vitest in-source test, an
       Elixir doctest, a JUnit, xUnit, XCTest, PHPUnit or Minitest marker): held for a
       named human like a test file, except a Rust file whose test module and doc
-      comments are exactly as in the project's last commit (since 0.15.0); one that
+      comments are exactly as in the project's last commit (since 0.15.0), and a
+      Python file whose only mark is the doctest prompt when both suite runs name
+      their tests and none came from that file (since 0.24.0); one that
       is there but cannot be read, or is listed but not in the project folder (the
       owner's ruling of 2026-11-27), is held too
     a deleted code file held such tests in the project's last commit (read from .git
@@ -749,8 +751,30 @@ def _symlink_target(target: object, path: str):
     return "OUTSIDE" if rel == ".." or rel.startswith("../") else rel
 
 
+#: The Python doctest prompt, the one mark a measured suite may show to be no test at all (0.24.0).
+_PY_DOCTEST_PROMPT = _EMBEDDED_TEST_MARKS["py"][0]
+
+
+def _collected_files(before, after) -> set[str] | None:
+    """The files any test of either suite run was collected from, by the path part of its id (pytest names a doctest
+    `pkg/mod.py::pkg.mod.func`), or None when either run does not name its tests, so nothing is known."""
+    if before is None or after is None or before.outcomes is None or after.outcomes is None:
+        return None
+    return {_norm_path(tid.split("::", 1)[0]) for run in (before, after) for tid in run.outcomes}
+
+
+def _doctests_not_collected(name: str, path: str, text: str, collected: set[str] | None) -> bool:
+    """True when a Python file's only test mark is the doctest prompt and the measured suite, which names its tests at
+    both ends, collected nothing from this file: its examples are not tests in this run, so an edit beside them changes
+    no test the suite runs (0.24.0, the owner's decision of 2026-11-29). Every other mark still holds."""
+    if collected is None or not name.endswith((".py", ".pyi")) or _norm_path(path) in collected:
+        return False
+    marks = _EMBEDDED_TEST_MARKS["py" if name.endswith(".py") else "pyi"]
+    return all(m.pattern == _PY_DOCTEST_PROMPT.pattern or not m.search(text) for m in marks)
+
+
 def _embedded_tests(target: object, changed, skip, deleted: list[str], deleted_unread: list[tuple[str, str]],
-                    missing: list[str]) -> tuple[list[str], list[str]]:
+                    missing: list[str], collected: set[str] | None = None) -> tuple[list[str], list[str]]:
     """Written or replaced code files that hold tests of their own, and those that could not be read to look.
 
     Deleted code files go into `deleted` (their committed copy held tests) and `deleted_unread` (path, why not read).
@@ -812,6 +836,8 @@ def _embedded_tests(target: object, changed, skip, deleted: list[str], deleted_u
             continue
         if any(m.search(text) for m in marks):
             if name.endswith(".rs") and _rust_tests_untouched(root, path, text):
+                continue
+            if _doctests_not_collected(name, path, text, collected):
                 continue
             found.append(path)
     return found, unreadable
@@ -1009,7 +1035,7 @@ def _decide(e: Evidence) -> Verdict:
     deleted_unread: list[tuple[str, str]] = []
     missing_files: list[str] = []
     embedded, unread = _embedded_tests(target, changed, set(judging) | set(outside) | set(baseline_changed),
-                                       deleted, deleted_unread, missing_files)
+                                       deleted, deleted_unread, missing_files, _collected_files(before, after))
     if embedded:
         # 0.11.0 (was KNOWN DEFECTS 2): a test inside an ordinary source file is held like a test file, since an edit
         # beside it cannot be told apart from an edit to it by its name.
