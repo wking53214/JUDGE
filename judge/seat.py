@@ -90,7 +90,16 @@ THE RULES, in order. The first group that fires decides.
       edit that no cycle applied and no finishing step after a converged loop
       can explain, declined removals with no declined cycle, or a last cycle
       that was REFUSED, PUT_BACK or SUITE_RED (the loop never converged)
+    a code file was changed and no claim test was given (Evidence.claim_test, CNS
+      4.3.0; the owner's decision of 2026-11-29), or the claim test already passed
+      before the change, did not run, passed nothing or skipped part of itself on
+      the final tree, or its result cannot be read or does not name its file by
+      sha256 (since 0.23.0)
+  REJECT also when the claim test still fails or errors on the final tree: the
+    change does not do what its own test checks (since 0.23.0)
   ACCEPT        everything required ran, nothing shows harm, nothing is unknown.
+                The reason ends by saying what it does not cover: the claim test is
+                the claimant's (code), or the claim was not checked (prose only).
 
 A run that changed nothing is ACCEPTed only if the evidence is complete.
 
@@ -523,7 +532,7 @@ _SUITE_COUNTS = ("passed", "failed", "errors", "skipped", "xfailed")
 ROW_ATTRIBUTES = frozenset({
     "target", "scope", "changed", "cycles", "declined", "judging_files_touched", "suite_before", "suite_after",
     "ghost_before", "ghost_after", "ghost_severity", "unmeasured", "swizzle_proofs", "attacks", "assay", "finisher_ran",
-    "ghost_baseline_before", "ghost_baseline_after", "ghost_baseline", "edit_sources",
+    "ghost_baseline_before", "ghost_baseline_after", "ghost_baseline", "edit_sources", "claim_test",
     "ran", "reason", "text_only", "xpassed", "test_outcomes", "failed_ids", *_SUITE_COUNTS, *_EXIT_NAMES, *_FORGED_NAMES,
 })
 #: The words a suite may give for one test's outcome (0.16.0), and the count each one must agree with.
@@ -1135,6 +1144,13 @@ def _decide(e: Evidence) -> Verdict:
     if changed and after is None and code:
         harm.append("code changed and no final suite result was given")
 
+    # 0.23.0, the claim test (CNS 4.3.0, Evidence.claim_test): a code change is approved only with a test of the
+    # claimant's that failed before it and passed after it (the owner's decision of 2026-11-29, from the CIRCUIT
+    # benchmark, where a fix, a no-op and a wrong patch were all ACCEPTed on one bug).
+    claim_harm, claim_unknown, claim_sha = _claim_test(getattr(e, "claim_test", None), bool(code))
+    harm.extend(claim_harm)
+    unknown.extend(claim_unknown)
+
     text_note = _text_note(after)
     link_missing = _link_check_missing(target, changed)
     if harm:
@@ -1173,7 +1189,8 @@ def _decide(e: Evidence) -> Verdict:
 
     return Verdict("ACCEPT", (_accept_sentence(
         len(changed), before, after, ghost_start, ghost_end, held, total, low_only, caught, modes, floor),
-        *((text_note,) if text_note else ()), NOT_A_CORRECTNESS_CHECK), NAME)
+        *((text_note,) if text_note else ()),
+        _claim_sentence(claim_sha) if claim_sha else NOT_A_CORRECTNESS_CHECK), NAME)
 
 
 #: Said with every ACCEPT (0.22.0). The rules above look for harm and for checks that did not run; none of them reads
@@ -1183,6 +1200,71 @@ def _decide(e: Evidence) -> Verdict:
 #: ACCEPT for "this change is correct".
 NOT_A_CORRECTNESS_CHECK = ("what the change claims to do was not checked: this ACCEPT means no harm was found and "
                            "nothing required was left unmeasured, not that the change is correct")
+
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_CLAIM_COUNTS = ("passed", "failed", "errors", "skipped", "xfailed")
+#: The hold for a code change that came with no claim test (0.23.0).
+NO_CLAIM_TEST = ("no claim test was given, so what the change claims to do is unverified; the machine does not approve "
+                 "a code change on that, and a named human keeps or drops the held result")
+
+
+def _claim_run(run: object) -> tuple[dict[str, int] | None, str]:
+    """One claim test result as counts, or None and what is wrong with it. Anything odd is unknown, never fine."""
+    if not isinstance(run, Mapping):
+        return None, "not given"
+    out: dict[str, int] = {}
+    for k in _CLAIM_COUNTS:
+        v = run.get(k)
+        if not _is_count(v):
+            return None, f"its {k} count is missing or not a whole number"
+        out[k] = v
+    if run.get("ran") is not True:
+        why = str(run.get("reason") or "no reason given")[:120]
+        return None, f"it did not run ({why})"
+    return out, ""
+
+
+def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str], str]:
+    """(harm, unknown, the test's sha256 when it showed the change) for `Evidence.claim_test`.
+
+    Required for a code change. Shown means: it ran before the change and something in it failed, and it ran on the
+    final tree with at least one test passing and nothing failed, errored, skipped or expected to fail. Still failing
+    at the end is harm: the change does not do what its own test checks. The test is the claimant's, so a weak one
+    shows little; the ACCEPT sentence says so.
+    """
+    if claim is None:
+        return [], ([NO_CLAIM_TEST] if code_changed else []), ""
+    if not isinstance(claim, Mapping):
+        return [], ["the claim test result is not a record, so it cannot be read"], ""
+    sha = claim.get("sha256")
+    if not isinstance(sha, str) or not _SHA256.fullmatch(sha):
+        return [], ["the claim test result does not name the test file by its sha256, so it cannot be tied to a file"], ""
+    before, why_b = _claim_run(claim.get("before"))
+    after, why_a = _claim_run(claim.get("after"))
+    unknown: list[str] = []
+    if before is None:
+        unknown.append(f"the claim test's result before the change cannot be used: {why_b}")
+    elif before["failed"] + before["errors"] == 0:
+        unknown.append(f"the claim test already passed before the change ({before['passed']} passed, nothing "
+                       "failed), so it shows nothing about what the change does")
+    if after is None:
+        unknown.append(f"the claim test's result on the final tree cannot be used: {why_a}")
+        return [], unknown, ""
+    if after["failed"] + after["errors"]:
+        return [f"the claim test still fails after the change ({after['failed']} failed, {after['errors']} errors): "
+                "the change does not do what its own test checks"], unknown, ""
+    if after["passed"] == 0:
+        unknown.append("the claim test passed nothing on the final tree, so it shows nothing")
+    if after["skipped"] + after["xfailed"]:
+        unknown.append(f"part of the claim test did not run on the final tree ({after['skipped']} skipped, "
+                       f"{after['xfailed']} xfailed)")
+    return [], unknown, ("" if unknown else sha)
+
+
+def _claim_sentence(sha: str) -> str:
+    return (f"the claim test (sha256 {sha[:12]}) failed before the change and passed after it, so the change does what "
+            "that test checks; the test is the claimant's, and what it does not check was not checked")
 
 
 def _norm_text(x: object) -> str:

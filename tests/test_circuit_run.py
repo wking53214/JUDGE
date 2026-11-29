@@ -17,7 +17,7 @@ import pytest
 
 from judge import Judge
 from judge.cli import evidence_from_data
-from judge.seat import NOT_A_CORRECTNESS_CHECK
+from judge.seat import NO_CLAIM_TEST
 
 HERE = Path(__file__).resolve().parent
 RUN = HERE / "fixtures" / "circuit_run"
@@ -96,7 +96,10 @@ def test_the_same_evidence_judged_again_gets_the_same_verdict(name: str, tmp_pat
     evidence = {**case["record"]["evidence"], "target": str(tmp_path)}
     verdict = Judge().decide(evidence_from_data(evidence))
     recorded = case["record"]["verdict"]
-    assert verdict.decision == recorded["decision"]
-    # 0.22.0 adds NOT_A_CORRECTNESS_CHECK to every ACCEPT; the recorded run predates it, so it is expected on top.
-    extra = [NOT_A_CORRECTNESS_CHECK] if recorded["decision"] == "ACCEPT" else []
-    assert list(verdict.reasons) == recorded["reasons"] + extra
+    # 0.23.0: these runs changed code and gave no claim test, so each is also held for that; the recorded ACCEPT
+    # becomes a hold whose only reason is the missing claim test. The REJECT is unchanged (harm comes first).
+    if recorded["decision"] == "REJECT":
+        want = ("REJECT", recorded["reasons"])
+    else:
+        want = ("INSUFFICIENT", (recorded["reasons"] if recorded["decision"] == "INSUFFICIENT" else []) + [NO_CLAIM_TEST])
+    assert (verdict.decision, list(verdict.reasons)) == want

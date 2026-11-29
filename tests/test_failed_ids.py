@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from conftest import SHOWN_CLAIM_TEST
 from judge import Judge
 from judge.cli import evidence_from_data, main
 from judge.cns_connector import JudgeGate
@@ -31,7 +32,9 @@ def _accepted(tmp_path: Path) -> dict[str, Any]:
     for path, text in case["files"].items():
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path).write_text(text, encoding="utf-8")
-    return {**copy.deepcopy(case["record"]["evidence"]), "target": str(tmp_path)}
+    # 0.23.0: a code change is held without a claim test; the recorded run gave none, and these tests are about
+    # failed_ids, so the copy carries one that showed the change.
+    return {**copy.deepcopy(case["record"]["evidence"]), "target": str(tmp_path), "claim_test": SHOWN_CLAIM_TEST}
 
 
 def _decide(data: dict[str, Any]):

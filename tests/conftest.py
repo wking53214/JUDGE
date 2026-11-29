@@ -84,6 +84,16 @@ def with_project(data: dict) -> dict:
     return place_listed_files({**data, "target": PROJECT_DIR})
 
 
+#: A claim test result that showed the change: one test failed before it, one passed after it (Evidence.claim_test).
+SHOWN_CLAIM_TEST = {
+    "sha256": "c" * 64,
+    "before": {"ran": True, "passed": 0, "failed": 1, "errors": 0, "skipped": 0, "xfailed": 0, "exit_code": 1,
+               "reason": ""},
+    "after": {"ran": True, "passed": 1, "failed": 0, "errors": 0, "skipped": 0, "xfailed": 0, "exit_code": 0,
+              "reason": ""},
+}
+
+
 def label_edits(base: dict) -> dict:
     """Give hand-made evidence the `edit_sources` labels a Warden on CNS 4.2.0 would write, when the installed CNS declares
     the field and the test did not set them: the applied cycles in order, the last one taking any further edits. Without
@@ -93,6 +103,11 @@ def label_edits(base: dict) -> dict:
     from cns.seat import Evidence
 
     place_listed_files(base)
+    if "claim_test" in Evidence.__dataclass_fields__ and "claim_test" not in base:
+        # 0.23.0: a code change is held without a claim test that failed before and passed after it. Hand-made evidence
+        # meant to be judged on something else carries one that showed the change, as a Warden on CNS 4.3.0 run with
+        # --claim-test would write it; a test about the claim test itself sets `claim_test` explicitly.
+        base = {**base, "claim_test": SHOWN_CLAIM_TEST}
     if "edit_sources" not in Evidence.__dataclass_fields__ or "edit_sources" in base:
         return base
     cycles, changed = base.get("cycles") or (), base.get("changed") or ()
