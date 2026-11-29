@@ -17,6 +17,7 @@ import pytest
 
 from judge import Judge
 from judge.cli import evidence_from_data
+from judge.seat import NOT_A_CORRECTNESS_CHECK
 
 HERE = Path(__file__).resolve().parent
 RUN = HERE / "fixtures" / "circuit_run"
@@ -96,4 +97,6 @@ def test_the_same_evidence_judged_again_gets_the_same_verdict(name: str, tmp_pat
     verdict = Judge().decide(evidence_from_data(evidence))
     recorded = case["record"]["verdict"]
     assert verdict.decision == recorded["decision"]
-    assert list(verdict.reasons) == recorded["reasons"]
+    # 0.22.0 adds NOT_A_CORRECTNESS_CHECK to every ACCEPT; the recorded run predates it, so it is expected on top.
+    extra = [NOT_A_CORRECTNESS_CHECK] if recorded["decision"] == "ACCEPT" else []
+    assert list(verdict.reasons) == recorded["reasons"] + extra

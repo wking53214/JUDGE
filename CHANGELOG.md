@@ -8,6 +8,7 @@ history.
 
 ### Added
 
+
 - README ROAD TO 1.0.0 must-have 2 records phase 1 as merged (2026-11-28, `a064cc1`); phase 2 (Warden signs) and phase 3 (recorded signed run) remain, each needing the owner's OK first.
 - Owner's ruling of 2026-11-28 recorded in `REVIEW.md` and in README ROAD TO 1.0.0 must-have 1: an outside reviewer is someone who did not write, commit to or direct changes to this repository and is not the maintainer's own assistant. It replaces the assumption the guide made before. Documentation only; no code, rule or test changed.
 - `REVIEW.md` after a red-team of the guide (2026-11-28): a section on who the Judge is meant to stop and who it is not, a stated assumption about who counts as an outside reviewer (the owner has not decided), nine more probes (a named test replaced at equal counts, `text_only` with an exit code, a look-alike letter and an upper-case folder in a test path, a grown Ghost baseline, an edit into `.git`, an unmeasured check, no attacks, a forged suite), the real run records to read, a note that install needs github.com, and two more questions (reading the input two ways, and the boundary). `tests/test_review_package.py` runs all the probes and checks that every section the guide points at exists. Documentation and one test file only; no code and no rule changed.
@@ -29,6 +30,11 @@ history.
 - Documentation only, no code. The README no longer says the pinned CNS is `v2.2.0` (it is `v2.3.0`, as `pyproject.toml` says), and KNOWN DEFECTS gains item 4: look-alike folder names, `text_only: true` beside `exit_code: 0` and a space-padded `unmeasured` entry are ACCEPTed (reproduced 2026-11-11, parked, not fixed). No test was edited.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
+## [0.22.0] - 2026-11-29
+
+### Added
+
+- Every ACCEPT ends with one more reason, `NOT_A_CORRECTNESS_CHECK` in `judge/seat.py`: "what the change claims to do was not checked: this ACCEPT means no harm was found and nothing required was left unmeasured, not that the change is correct". Reason: the CIRCUIT benchmark of 2026-11-29 (CIRCUIT-benchmark, runs/bip-PySnooper-3-FINDING.md) saw an upstream fix, a comment-only patch that left the bug in place and a wrong patch all ACCEPTed with the same reason on one bug. No rule changed: the same evidence gets the same decision as before. New `tests/test_accept_is_not_correctness.py`. One test edited, for this change only: `tests/test_circuit_run.py::test_the_same_evidence_judged_again_gets_the_same_verdict` now expects the recorded reasons plus the new sentence for the ACCEPT record (the recorded run predates it); the fixture is unchanged.
 
 ## [0.21.0] - 2026-11-28
 

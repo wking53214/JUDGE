@@ -1173,7 +1173,16 @@ def _decide(e: Evidence) -> Verdict:
 
     return Verdict("ACCEPT", (_accept_sentence(
         len(changed), before, after, ghost_start, ghost_end, held, total, low_only, caught, modes, floor),
-        *((text_note,) if text_note else ())), NAME)
+        *((text_note,) if text_note else ()), NOT_A_CORRECTNESS_CHECK), NAME)
+
+
+#: Said with every ACCEPT (0.22.0). The rules above look for harm and for checks that did not run; none of them reads
+#: what the change claims to do, so a change that leaves a bug in place, or replaces it with another, is ACCEPTed when
+#: it breaks no visible test and Ghost reports nothing new (CIRCUIT benchmark, 2026-11-29: an upstream fix, a
+#: comment-only patch and a wrong patch were all ACCEPTed on one bug). The sentence keeps a reader from taking an
+#: ACCEPT for "this change is correct".
+NOT_A_CORRECTNESS_CHECK = ("what the change claims to do was not checked: this ACCEPT means no harm was found and "
+                           "nothing required was left unmeasured, not that the change is correct")
 
 
 def _norm_text(x: object) -> str:
