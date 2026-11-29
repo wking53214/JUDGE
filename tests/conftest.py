@@ -28,9 +28,24 @@ def need_warden() -> None:
     pytest.skip("Warden is not installed (extra 'warden'); the real-loop tests are skipped", allow_module_level=True)
 
 
+REQUIRE_SIGNET = os.environ.get("JUDGE_REQUIRE_SIGNET") == "1"
+HAVE_SIGNET = importlib.util.find_spec("signet") is not None
+
+
+def need_signet() -> None:
+    """Call at the top of a module that imports SIGNET, before the import (extra 'signed'; JUDGE_REQUIRE_SIGNET=1 forbids a skip)."""
+    if HAVE_SIGNET:
+        return
+    if REQUIRE_SIGNET:
+        raise RuntimeError("JUDGE_REQUIRE_SIGNET=1 but SIGNET is not installed: install the pin from pyproject (extra 'signed')")
+    pytest.skip("SIGNET is not installed (extra 'signed'); the signed-evidence tests are skipped", allow_module_level=True)
+
+
 def pytest_report_header(config: pytest.Config) -> str:
     state = "installed" if HAVE_WARDEN else "NOT installed"
-    return f"warden: {state}; JUDGE_REQUIRE_WARDEN={'1' if REQUIRE_WARDEN else '0'}"
+    signet = "installed" if HAVE_SIGNET else "NOT installed"
+    return (f"warden: {state}; JUDGE_REQUIRE_WARDEN={'1' if REQUIRE_WARDEN else '0'}; "
+            f"signet: {signet}; JUDGE_REQUIRE_SIGNET={'1' if REQUIRE_SIGNET else '0'}")
 
 
 # A real, empty project folder for hand-made evidence. Since 0.8.0 the Judge holds a run with edits when the folder named

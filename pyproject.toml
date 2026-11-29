@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "judge"
-version = "0.20.0"
+version = "0.21.0"
 description = "The third party that decides. Reads the evidence of a whole run and says ACCEPT, REJECT or INSUFFICIENT. Measures nothing, writes nothing."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -44,10 +44,15 @@ judge = "judge.cli:main"
 warden = [
     "warden @ git+https://github.com/wking53214/Warden.git@6feb031097c2d2ed0ad13844598c5ce5e4179e7b",  # Warden 1.0.0
 ]
+# Signed evidence (0.21.0): SIGNET's key registry and checker. Optional, so a plain install still needs only CNS; without it a signed
+# package, or --require-signed, is refused with a reason. The pin is a full SIGNET commit; CI's signed job installs this extra.
+signed = [
+    "signet @ git+https://github.com/wking53214/SIGNET.git@f76b4ef5bb88b5e6888a247630b04db53c3237bc",  # SIGNET 0.1.0
+]
 test = ["pytest>=8"]
 # Exact versions, so a new release of either cannot turn the lint job red (or hide a finding) on its own.
 lint = ["ruff==0.17.1", "mypy==2.4.0"]
-dev = ["judge[test,warden,lint]"]
+dev = ["judge[test,warden,signed,lint]"]
 
 [tool.setuptools]
 packages = ["judge"]
@@ -72,3 +77,8 @@ warn_redundant_casts = true
 warn_unreachable = true
 no_implicit_optional = true
 check_untyped_defs = true
+
+# SIGNET ships no type information; the Judge imports it only inside judge/signed.py, and only when a signature is checked.
+[[tool.mypy.overrides]]
+module = ["signet", "signet.*"]
+ignore_missing_imports = true

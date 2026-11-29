@@ -4,7 +4,8 @@ A denylist can only catch what its author thought of. This is an allowlist: each
 may import exactly the modules named for it below, so any new import (a Warden module, ``ast``,
 ``subprocess``, ``os``, a third-party package) fails here until a person adds it on purpose, in review.
 Allowed everywhere: ``judge.*``. Allowed outside the standard library: only CNS's shared rows
-(``cns.seat``, ``cns.suite``) and its gate contract (``cns.gate``, used by the connector alone).
+(``cns.seat``, ``cns.suite``) and its gate contract (``cns.gate``, used by the connector alone), and, for ``signed`` alone
+(0.21.0), the three SIGNET modules that check a signature (``signet.registry``, ``signet.strict``, ``signet.verify``).
 
 The Judge imports no Warden code at all. Warden is a test-time extra (see pyproject.toml).
 """
@@ -28,9 +29,14 @@ ALLOWED: dict[str, frozenset[str]] = {
     }),
     "cns_connector": frozenset({"__future__", "dataclasses", "collections.abc", "typing", "cns.gate", "cns.seat"}),
     "lastcommit": frozenset({"__future__", "hashlib", "zlib", "pathlib"}),
+    "signed": frozenset({
+        "__future__", "re", "dataclasses", "pathlib", "signet.registry", "signet.strict", "signet.verify",
+    }),
     "seat": frozenset({"__future__", "logging", "re", "unicodedata", "collections", "collections.abc", "pathlib", "typing", "cns.seat"}),
 }
 CNS_MODULES = {"cns.seat", "cns.suite", "cns.gate"}
+#: The only third-party code besides CNS, and only ``signed.py`` may import it (SIGNET, optional extra "signed").
+SIGNET_MODULES = {"signet.registry", "signet.strict", "signet.verify"}
 #: Calls that import, run or write something the Judge must never do.
 _DYNAMIC = {"__import__", "import_module", "exec", "eval"}
 _WRITERS = {
@@ -77,8 +83,10 @@ def test_no_module_imports_anything_that_is_not_allowlisted():
 
 def test_the_allowlists_themselves_are_only_stdlib_cns_and_judge():
     allowed = set().union(*ALLOWED.values())
-    outside = {m for m in allowed if m.split(".")[0] not in sys.stdlib_module_names and m not in CNS_MODULES}
+    outside = {m for m in allowed if m.split(".")[0] not in sys.stdlib_module_names and m not in CNS_MODULES | SIGNET_MODULES}
     assert outside == set()
+    # SIGNET is reachable from one module only: the one that checks signatures
+    assert {stem for stem, mods in ALLOWED.items() if mods & SIGNET_MODULES} == {"signed"}
     # the dangerous standard-library modules are not on any list
     assert not allowed & {"ast", "subprocess", "shutil", "os", "socket", "ctypes", "pickle", "importlib"}
 
