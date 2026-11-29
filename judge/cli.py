@@ -2,6 +2,7 @@
 
     judge --version
     judge decide EVIDENCE.json     # or "-" to read standard input
+    judge decide PACKAGE.json --registry REGISTRY.json --root-key HEX [--registry-min-version N] [--require-signed]
 
 ``decide`` reads a JSON object with the fields of ``cns.seat.Evidence`` (the same input
 ``Judge.decide`` takes), prints the decision as JSON on standard output and exits:
@@ -9,6 +10,10 @@
     0  ACCEPT (the only approval), and the decision was delivered or the reader of standard output had left
     1  anything else: REJECT, INSUFFICIENT, an input the Judge could not judge, or an ACCEPT that could not be delivered
     2  usage error: bad arguments, a file or standard input that cannot be read, text that is not JSON
+
+Signed evidence (0.21.0). A package of the form {"evidence": ..., "signature": ...} is checked against a SIGNET key registry before
+any rule runs (see ``judge.signed``); the check needs ``--registry`` and ``--root-key``. ``--require-signed`` refuses evidence that is
+not a signed package. A signed package that does not check out, or that comes with nothing to check it against, is INSUFFICIENT.
 
 The command fails closed. Any exception while building or judging the evidence yields an
 INSUFFICIENT decision and exit 1; nothing but an explicit ACCEPT from the Judge exits 0.
@@ -43,6 +48,7 @@ from typing import Any
 from cns.seat import Evidence, Verdict
 from cns.suite import SuiteRun
 
+from . import signed
 from ._version import __version__
 from .seat import NAME, Judge
 
@@ -127,6 +133,22 @@ def _decide(data: object) -> Verdict:
     return verdict
 
 
+def _decide_input(data: object, trust: signed.Trust | None, require_signed: bool) -> Verdict:
+    """Decide on decoded input. A signed package is checked first; plain evidence is refused only when signatures are required."""
+    if signed.is_package(data):
+        evidence, why = signed.open_package(data, trust)
+        if why is not None:
+            return _not_trusted(why)
+        return _decide(evidence)
+    if require_signed:
+        return _not_trusted("the evidence is not signed, and this run requires signed evidence")
+    return _decide(data)
+
+
+def _not_trusted(why: str) -> Verdict:
+    return Verdict("INSUFFICIENT", (f"the evidence cannot be trusted ({why}), so nothing can be approved",), NAME)
+
+
 def _say(message: str) -> None:
     """One plain line on standard error, or nothing when standard error is closed or fails (it has no other channel)."""
     err = sys.stderr
@@ -160,6 +182,11 @@ def _parser() -> argparse.ArgumentParser:
                           help="decide on evidence given as a JSON file and print the decision as JSON")
     decide.add_argument("-v", "--verbose", action="count", default=argparse.SUPPRESS, help="same as -v before the command")
     decide.add_argument("input", metavar="EVIDENCE.json", help='path to the evidence, or "-" for standard input')
+    decide.add_argument("--registry", metavar="REGISTRY.json", help="the SIGNET key registry file that signed evidence is checked against")
+    decide.add_argument("--root-key", metavar="HEX", help="the pinned root public key of the registry, 64 lowercase hexadecimal characters")
+    decide.add_argument("--registry-min-version", metavar="N", type=int, default=1,
+                        help="the highest registry version you have accepted before; an older registry is refused (default 1)")
+    decide.add_argument("--require-signed", action="store_true", help="refuse evidence that is not a signed package")
     return parser
 
 
@@ -201,7 +228,7 @@ def _no_repeated_keys(pairs: list) -> dict:
     return seen
 
 
-def _run_decide(source: str) -> int:
+def _run_decide(source: str, trust: signed.Trust | None = None, require_signed: bool = False) -> int:
     try:
         text = _read(source)
     except (OSError, ValueError) as exc:  # ValueError covers UnicodeDecodeError and a stream closed under us
@@ -215,7 +242,7 @@ def _run_decide(source: str) -> int:
     except (RecursionError, MemoryError) as exc:  # input nested or large enough to exhaust the decoder: not usable JSON
         _say(f"{source!r} cannot be decoded as JSON ({type(exc).__name__}): too deeply nested or too large")
         return EXIT_USAGE
-    verdict = _decide(data)
+    verdict = _decide_input(data, trust, require_signed)
     failure = _deliver(json.dumps({"decision": str(verdict.decision), "reasons": [str(r) for r in verdict.reasons],
                                    "judge": str(verdict.judge)}, indent=2))
     if failure == _READER_LEFT:
@@ -236,6 +263,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     except SystemExit as exc:  # argparse exits for --version, --help and bad usage
         code = exc.code
         return code if isinstance(code, int) else (EXIT_APPROVED if code is None else EXIT_USAGE)
+    trust: signed.Trust | None = None
+    if (args.registry is None) != (args.root_key is None):
+        _say("--registry and --root-key go together: a registry is checked against a pinned root key")
+        return EXIT_USAGE
+    if args.require_signed and args.registry is None:
+        _say("--require-signed needs --registry and --root-key, or no signature could ever be checked")
+        return EXIT_USAGE
+    if args.registry is not None:
+        try:
+            trust = signed.read_trust(args.registry, args.root_key, args.registry_min_version)
+        except (OSError, ValueError) as exc:
+            _say(f"cannot use the key registry or the pinned root key: {type(exc).__name__}: {exc}")
+            return EXIT_USAGE
     root = logging.getLogger("judge")
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
@@ -243,7 +283,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     root.addHandler(handler)
     root.setLevel((logging.WARNING, logging.INFO, logging.DEBUG)[min(args.verbose, 2)])
     try:
-        return _run_decide(args.input)
+        return _run_decide(args.input, trust, args.require_signed)
     finally:
         root.removeHandler(handler)
         root.setLevel(previous)

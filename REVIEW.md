@@ -36,7 +36,7 @@ The circuit works like this (see `README.md`, "WHAT THIS IS"): some actor propos
 
 These are known and accepted for now. They are listed so you do not spend time on them, but a way to exploit them without the access described is a real finding.
 
-- **The evidence is not signed.** Anyone who can write the evidence file can change the verdict. Signing is must-have 2 of ROAD TO 1.0.0 and is not done.
+- **The evidence is not signed in the live loop.** Anyone who can write the evidence file can change the verdict. Since 0.21.0 the Judge can check a signed package (`README.md`, "Signed evidence"; `judge/signed.py`), but nothing produces one yet, and the probes below use plain evidence. Signing is must-have 2 of ROAD TO 1.0.0 and is not done.
 - **The Judge trusts Warden to have collected everything.** It cannot tell if something was left out. Signing would prove who wrote the evidence, not that it is complete.
 - **The project folder is read.** The Judge looks at the folder named in `target` on the machine it runs on, to follow symbolic links in edited paths, to read written code files for tests inside them, and (through `judge/lastcommit.py`) to read a deleted file as it stood in the project's last commit. The same evidence can give a different verdict on a different folder.
 - **The CNS release it is pinned to** defines the fields the evidence can carry. The pin is in `pyproject.toml`.

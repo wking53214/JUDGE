@@ -29,6 +29,15 @@ history.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
 
+## [0.21.0] - 2026-11-28
+
+### Added
+
+- Signed evidence, phase 1 of ROAD TO 1.0.0 must-have 2, the Judge only (owner's choice of 2026-11-28). `judge decide` reads a signed package (`{"evidence": ..., "signature": ...}`) and checks the signature against a SIGNET key registry before judging, with new options `--registry`, `--root-key`, `--registry-min-version` and `--require-signed`. Every failure (not signed, no registry, SIGNET missing, registry not trusted, purpose not listed, bad signature text, key unlisted, wrong purpose or revoked, evidence changed after signing) is INSUFFICIENT, exit 1, with its reason; bad usage is exit 2. Plain evidence is judged as before unless `--require-signed` is given. New module `judge/signed.py`; the checking itself is SIGNET's (pinned commit `f76b4ef`), not re-written here.
+- Optional extra `signed` (SIGNET at a full commit) and a CI job `signed` that installs it with `JUDGE_REQUIRE_SIGNET=1`, so a missing SIGNET fails there instead of skipping. The runtime dependency is still CNS alone; `tests/test_independence.py` lets only `judge/signed.py` import SIGNET, and only three of its modules.
+- `tests/test_signed_evidence.py`: real keys, real registries, real signatures; each rule was weakened by hand to check a test fails.
+- README, "Signed evidence", with what a signature proves and does not (not truth or completeness; no binding to the change, so an older signed package could be shown again; the caller must pass the highest registry version it accepted).
+
 ## [0.20.0] - 2026-11-28
 
 ### Added
