@@ -30,6 +30,12 @@ history.
 - Documentation only, no code. The README no longer says the pinned CNS is `v2.2.0` (it is `v2.3.0`, as `pyproject.toml` says), and KNOWN DEFECTS gains item 4: look-alike folder names, `text_only: true` beside `exit_code: 0` and a space-padded `unmeasured` entry are ACCEPTed (reproduced 2026-11-11, parked, not fixed). No test was edited.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
+## [0.26.0] - 2026-11-29
+
+### Changed
+
+- A claim test that only errored on the final tree (errors, nothing failed) is INSUFFICIENT, not REJECT: an import or fixture that broke shows neither that the change works nor that it does not. A claim test with a failure at the end is still REJECT. Reason: the held-out re-test of 2026-11-29 (CIRCUIT-benchmark-key heldout/retest) found four real fixes REJECTed because the claim test could not import a src-layout project (Warden now keeps the target's `pythonpath`). One test edited for this change: in `tests/test_claim_test_rule.py::test_a_claim_test_that_still_fails_after_is_harm` the case that had one error and no failure now also has one failure (an error alone is the new held case, `test_a_claim_test_that_only_errors_after_is_held_not_harm`).
+
 ## [0.25.0] - 2026-11-29
 
 ### Changed

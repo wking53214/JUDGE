@@ -100,8 +100,9 @@ THE RULES, in order. The first group that fires decides.
       before the change, did not run, passed nothing or skipped part of itself on
       the final tree, or its result cannot be read or does not name its file by
       sha256 (since 0.23.0)
-  REJECT also when the claim test still fails or errors on the final tree: the
-    change does not do what its own test checks (since 0.23.0)
+  REJECT also when the claim test still fails on the final tree: the change does
+    not do what its own test checks (since 0.23.0; an error with nothing failed is
+    INSUFFICIENT since 0.26.0)
   ACCEPT        everything required ran, nothing shows harm, nothing is unknown.
                 The reason ends by saying what it does not cover: the claim test is
                 the claimant's (code), or the claim was not checked (prose only).
@@ -1297,9 +1298,16 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
     if after is None:
         unknown.append(f"the claim test's result on the final tree cannot be used: {why_a}")
         return [], unknown, ""
-    if after["failed"] + after["errors"]:
+    if after["failed"]:
         return [f"the claim test still fails after the change ({after['failed']} failed, {after['errors']} errors): "
                 "the change does not do what its own test checks"], unknown, ""
+    if after["errors"]:
+        # 0.26.0: an error with nothing failed (an import or a fixture that broke) shows neither that the change works
+        # nor that it does not, so it is unknown, not harm (held-out re-test of 2026-11-29: a claim test that could
+        # not import a src-layout project REJECTed four real fixes).
+        unknown.append(f"the claim test errored on the final tree ({after['errors']} errors, nothing failed), so it "
+                       "shows neither that the change works nor that it does not")
+        return [], unknown, ""
     if after["passed"] == 0:
         unknown.append("the claim test passed nothing on the final tree, so it shows nothing")
     if after["skipped"] + after["xfailed"]:

@@ -43,7 +43,8 @@ def test_a_claim_test_that_passed_before_shows_nothing_and_is_held():
     assert v.decision == "INSUFFICIENT" and any("already passed before the change" in r for r in v.reasons)
 
 
-@pytest.mark.parametrize("after", [{"passed": 0, "failed": 1, "exit_code": 1}, {"passed": 1, "errors": 1, "exit_code": 1}])
+@pytest.mark.parametrize("after", [{"passed": 0, "failed": 1, "exit_code": 1}, {"passed": 1, "failed": 1, "errors": 1,
+                                                                                "exit_code": 1}])
 def test_a_claim_test_that_still_fails_after_is_harm(after):
     v = _d(claim_test=_claim(after=after))
     assert v.decision == "REJECT" and v.reasons[0].startswith("the claim test still fails after the change")
@@ -82,3 +83,10 @@ def test_an_unreadable_claim_test_is_held(claim, said):
 def test_harm_elsewhere_still_outranks_a_shown_claim_test():
     v = _d(attacks=({"scenario": "x", "severity": "high", "status": "violated"},))
     assert v.decision == "REJECT"
+
+
+@pytest.mark.parametrize("after", [{"passed": 0, "errors": 1, "exit_code": 1}, {"passed": 1, "errors": 1, "exit_code": 1}])
+def test_a_claim_test_that_only_errors_after_is_held_not_harm(after):
+    """0.26.0: an error with nothing failed shows neither that the change works nor that it does not."""
+    v = _d(claim_test=_claim(after=after))
+    assert v.decision == "INSUFFICIENT" and any("errored on the final tree" in r for r in v.reasons), v.reasons
