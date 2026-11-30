@@ -56,8 +56,11 @@ def test_an_error_before_counts_as_failing_before():
 
 @pytest.mark.parametrize("after, said", [
     ({"passed": 0}, "passed nothing on the final tree"),
-    ({"skipped": 1}, "did not run on the final tree"),
-    ({"xfailed": 1}, "did not run on the final tree"),
+    ({"skipped": 1}, "did not run as a plain pass on the final tree"),
+    ({"xfailed": 1}, "did not run as a plain pass on the final tree"),
+    ({"xpassed": 1}, "did not run as a plain pass on the final tree"),
+    ({"exit_code": 1}, "disagrees with its counts"),
+    ({"reason": "pytest's report said exit 1 but the process exited 0"}, "Warden noted a problem"),
     ({"ran": False, "reason": "timed out"}, "it did not run (timed out)"),
     ({"passed": "1"}, "not a whole number"),
     ({"passed": True}, "not a whole number"),

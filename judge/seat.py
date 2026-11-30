@@ -772,12 +772,31 @@ def _symlink_target(target: object, path: str):
 _PY_DOCTEST_PROMPT = _EMBEDDED_TEST_MARKS["py"][0]
 
 
-def _collected_files(before, after) -> set[str] | None:
+def _collected_files(before, after, target: object = None) -> set[str] | None:
     """The files any test of either suite run was collected from, by the path part of its id (pytest names a doctest
-    `pkg/mod.py::pkg.mod.func`), or None when either run does not name its tests, so nothing is known."""
+    `pkg/mod.py::pkg.mod.func`), or None when that is not known: either run names no tests; or (0.27.1, from the
+    upgrade review) some id's path is not a file inside the project folder, as when pytest's root lies above the project
+    and every id carries a prefix; or some collected file uses `doctest` itself (a test calling `doctest.testmod` runs
+    the examples under its own id)."""
     if before is None or after is None or before.outcomes is None or after.outcomes is None:
         return None
-    return {_norm_path(tid.split("::", 1)[0]) for run in (before, after) for tid in run.outcomes}
+    if not isinstance(target, str) or not target or "\0" in target:
+        return None
+    try:
+        root = Path(target).resolve()
+    except (OSError, ValueError, RuntimeError):
+        return None
+    raw = {tid.split("::", 1)[0].removesuffix(" [collect]") for run in (before, after) for tid in run.outcomes}
+    for rel in raw:
+        try:
+            real = (root / rel.translate(_SLASH)).resolve()
+            if not real.is_relative_to(root) or not real.is_file() or real.stat().st_size > _EMBEDDED_READ_LIMIT:
+                return None
+            if real.suffix in (".py", ".pyi") and re.search(r"\bdoctest\b", real.read_text("utf-8", errors="replace")):
+                return None
+        except (OSError, ValueError, RuntimeError):
+            return None
+    return {_norm_path(r) for r in raw}
 
 
 def _doctests_not_collected(name: str, path: str, text: str, collected: set[str] | None) -> bool:
@@ -1060,7 +1079,7 @@ def _decide(e: Evidence) -> Verdict:
     deleted_unread: list[tuple[str, str]] = []
     missing_files: list[str] = []
     embedded, unread = _embedded_tests(target, changed, set(judging) | set(outside) | set(baseline_changed),
-                                       deleted, deleted_unread, missing_files, _collected_files(before, after))
+                                       deleted, deleted_unread, missing_files, _collected_files(before, after, target))
     if embedded:
         # 0.11.0 (was KNOWN DEFECTS 2): a test inside an ordinary source file is held like a test file, since an edit
         # beside it cannot be told apart from an edit to it by its name.
@@ -1281,6 +1300,20 @@ def _claim_run(run: object) -> tuple[dict[str, int] | None, str]:
     if run.get("ran") is not True:
         why = str(run.get("reason") or "no reason given")[:120]
         return None, f"it did not run ({why})"
+    # 0.27.1 (upgrade review): xpassed is counted when given (a Warden older than it gives none), the exit code must
+    # agree with the counts, and a reason Warden wrote beside a run that ran means it saw something wrong.
+    xp = run.get("xpassed", 0)
+    if not _is_count(xp):
+        return None, "its xpassed count is not a whole number"
+    out["xpassed"] = xp
+    code = run.get("exit_code")
+    if code is not None and not _is_count(code):
+        return None, "its exit code is not a whole number"
+    red = out["failed"] + out["errors"] > 0
+    if code is not None and (code == 0) == red:
+        return None, f"its exit code ({code}) disagrees with its counts"
+    if str(run.get("reason") or "").strip():
+        return None, f"Warden noted a problem with the run ({str(run.get('reason'))[:120]})"
     return out, ""
 
 
@@ -1322,20 +1355,27 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
         return [], unknown, ""
     if after["passed"] == 0:
         unknown.append("the claim test passed nothing on the final tree, so it shows nothing")
-    if after["skipped"] + after["xfailed"]:
-        unknown.append(f"part of the claim test did not run on the final tree ({after['skipped']} skipped, "
-                       f"{after['xfailed']} xfailed)")
-    return [], unknown, ("" if unknown else sha)
+    if after["skipped"] + after["xfailed"] + after["xpassed"]:
+        unknown.append(f"part of the claim test did not run as a plain pass on the final tree ({after['skipped']} "
+                       f"skipped, {after['xfailed']} xfailed, {after['xpassed']} xpassed)")
+    if unknown:
+        return [], unknown, ""
+    # 0.27.1: say how it failed before; only an error (an import of a name the change adds, say) is weaker evidence.
+    return [], [], sha + (":errored" if before is not None and before["failed"] == 0 else "")
 
 
 #: pytest's own message for `pytest.importorskip` when the module is not there (0.25.0).
-_IMPORTORSKIP = re.compile(r"^(?:Skipped: )?could not import '([A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z0-9_.]*)?'")
+_IMPORTORSKIP = re.compile(r"^(?:Skipped: )?could not import '(([A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z0-9_.]*)?)': "
+                           r"No module named '\2(?:\.[A-Za-z0-9_.]*)?'$")
 
 
 #: Dates and times as they show up in test ids made from the clock (0.27.0). Order matters: longest forms first.
-_CLOCK = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?"
-                    r"|\d{4}-\d{2}-\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{1,2}:\d{2}:\d{2}(?:\.\d+)?"
-                    r"|\d{1,2}:\d{2}|\b1[5-9]\d{8}(?:\.\d+)?\b")
+_Y, _MO, _D = r"(?:19|20)\d{2}", r"(?:0?[1-9]|1[0-2])", r"(?:0?[1-9]|[12]\d|3[01])"
+_HMS = r"(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?"
+#: Only real calendar dates and clock times with seconds, not touching other digits (0.27.1, from the upgrade review:
+#: pytest joins parameter ids with dashes, so `0-10-20` or `16:90` must not read as a date or time).
+_CLOCK = re.compile(rf"(?<![\d:.-])(?:{_Y}-{_MO}-{_D}(?:[T ]{_HMS}(?:Z|[+-]\d{{2}}:?\d{{2}})?)?"
+                    rf"|{_MO}[-/]{_D}[-/]{_Y}|{_HMS})(?![\d:.-])")
 
 
 def _pair_by_clock(lost, start: dict, end: dict) -> set[str]:
@@ -1377,7 +1417,7 @@ def _only_missing_package_skips(before, target: object, changed) -> list[str]:
         m = _IMPORTORSKIP.match(msg)
         if not m:
             return []
-        pkgs.add(m.group(1))
+        pkgs.add(m.group(2))
     if not isinstance(target, str) or not target or "\0" in target:
         return []
     try:
@@ -1385,14 +1425,19 @@ def _only_missing_package_skips(before, target: object, changed) -> list[str]:
     except (OSError, ValueError, RuntimeError):
         return []
     for path, kind in changed:
-        if path.strip().lower().endswith(_PROSE) or kind.strip().lower() == "delete":
+        if path.strip().lower().endswith(_PROSE):
             continue
         try:
-            real = (root / path.translate(_SLASH)).resolve()
-            if not real.is_relative_to(root) or not real.is_file() or real.stat().st_size > _EMBEDDED_READ_LIMIT:
-                return []
-            text = real.read_bytes().decode("utf-8", errors="replace")
-        except (OSError, ValueError, RuntimeError):
+            if kind.strip().lower() == "delete":
+                # 0.27.1 (upgrade review): a deleted file is read as it was in the last commit, like the embedded-test
+                # check does; one that cannot be read keeps the hold.
+                text = lastcommit.committed_bytes(root, path.translate(_SLASH)).decode("utf-8", errors="replace")
+            else:
+                real = (root / path.translate(_SLASH)).resolve()
+                if not real.is_relative_to(root) or not real.is_file() or real.stat().st_size > _EMBEDDED_READ_LIMIT:
+                    return []
+                text = real.read_bytes().decode("utf-8", errors="replace")
+        except (OSError, ValueError, RuntimeError, MemoryError, RecursionError, lastcommit.Unreadable):
             return []
         if any(re.search(rf"\b{re.escape(p)}\b", text) for p in pkgs):
             return []
@@ -1400,8 +1445,11 @@ def _only_missing_package_skips(before, target: object, changed) -> list[str]:
 
 
 def _claim_sentence(sha: str) -> str:
-    return (f"the claim test (sha256 {sha[:12]}) failed before the change and passed after it, so the change does what "
-            "that test checks; the test is the claimant's, and what it does not check was not checked")
+    digest, _, how = sha.partition(":")
+    before = ("could not run before the change (it errored, for example on an import of something the change adds)"
+              if how == "errored" else "failed before the change")
+    return (f"the claim test (sha256 {digest[:12]}) {before} and passed after it, so the change does what that test "
+            "checks; the test is the claimant's, and what it does not check was not checked")
 
 
 def _norm_text(x: object) -> str:

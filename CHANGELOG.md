@@ -30,6 +30,19 @@ history.
 - Documentation only, no code. The README no longer says the pinned CNS is `v2.2.0` (it is `v2.3.0`, as `pyproject.toml` says), and KNOWN DEFECTS gains item 4: look-alike folder names, `text_only: true` beside `exit_code: 0` and a space-padded `unmeasured` entry are ACCEPTed (reproduced 2026-11-11, parked, not fixed). No test was edited.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
+## [0.27.1] - 2026-11-30
+
+### Fixed
+
+Findings of the independent review of the upgrade (CIRCUIT-benchmark runs/REVIEW-upgrade.md):
+- B2: the clock pairing read pytest's dash-joined parameter ids, `HH:MM`-like ids and ten-digit numbers as times, so a swapped test (`test_r[0-10-20]` for `test_r[5-10-20]`) was ACCEPTed. Only real calendar dates (`YYYY-MM-DD`, `MM-DD-YYYY` or `MM/DD/YYYY` with a 19xx or 20xx year) and clock times with seconds count now, and not when they touch other digits.
+- B3: the missing-package skip exception never read a deleted file. A deleted file is now read as it was in the last commit; one that cannot be read keeps the hold.
+- B4: the doctest exception applied when pytest's root lay above the project (every id carried a prefix) or when a collected test ran the examples through `doctest`. Now every collected id must name a file in the project folder, and no collected Python file may use `doctest`; otherwise which files were collected is unknown and the prompt holds.
+- S4: an ACCEPT whose claim test only errored before the change says so ("could not run before the change"), instead of "failed".
+- S5: the claim test's exit code must agree with its counts, a reason Warden wrote beside a run that ran is unknown, and `xpassed` (counted when given) at the end is unknown.
+- S7: the skip exception needs pytest's whole message, `could not import 'X': No module named 'X'`.
+New `tests/test_review_fixes_0_27_1.py`. Tests edited for this change, both added in this release series: `tests/test_claim_test_rule.py::test_an_unclear_final_result_is_held` (the reworded message and three new cases) and `tests/test_doctest_prompt.py::_judge` (it now writes the file its ids name), plus two new cases there.
+
 ## [0.27.0] - 2026-11-30
 
 ### Changed

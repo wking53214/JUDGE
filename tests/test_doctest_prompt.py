@@ -23,6 +23,8 @@ def _named(*ids: str) -> SuiteRun:
 
 def _judge(tmp_path, text=DOC, before=None, after=None, path="pkg/calc.py"):
     _write(tmp_path, path, text)
+    # 0.27.1: every collected id must name a file in the project folder, as a real run's ids do.
+    _write(tmp_path, "tests/test_other.py", "def test_x():\n    pass\n")
     kw = {}
     if before is not None:
         kw["suite_before"] = before
@@ -65,3 +67,26 @@ def test_a_windows_style_id_still_matches_the_file(tmp_path):
     suite = _named("tests/test_other.py::test_x", "pkg\\\\calc.py::pkg.calc.add".replace("\\\\", "\\"))
     v = _judge(tmp_path, before=suite, after=suite)
     assert v.decision == "INSUFFICIENT"
+
+
+def test_ids_with_a_prefix_from_a_parent_root_do_not_count(tmp_path):
+    """0.27.1 (upgrade review): with pytest's root above the project, ids carry a prefix and name no file here, so
+    which files were collected is unknown and the prompt holds."""
+    suite = _named("parent/tests/test_other.py::test_x")
+    v = _judge(tmp_path, before=suite, after=suite)
+    assert v.decision == "INSUFFICIENT" and any(HOLDS_TESTS in r for r in v.reasons)
+
+
+def test_a_collected_test_that_runs_doctest_itself_keeps_the_hold(tmp_path):
+    """0.27.1 (upgrade review): a test calling doctest.testmod runs the examples under its own id."""
+    suite = _named("tests/test_other.py::test_x")
+    _write(tmp_path, "pkg/calc.py", DOC)
+    v = _judge(tmp_path, before=suite, after=suite)
+    assert v.decision == "ACCEPT", v.reasons
+    _write(tmp_path, "tests/test_other.py", "import doctest\nimport pkg.calc\n\ndef test_x():\n    doctest.testmod(pkg.calc)\n")
+    v = _d_again(tmp_path, suite)
+    assert v.decision == "INSUFFICIENT" and any(HOLDS_TESTS in r for r in v.reasons)
+
+
+def _d_again(tmp_path, suite):
+    return _d(target=str(tmp_path), changed=(("pkg/calc.py", "write"),), suite_before=suite, suite_after=suite)
