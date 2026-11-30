@@ -103,6 +103,9 @@ THE RULES, in order. The first group that fires decides.
   REJECT also when the claim test still fails on the final tree: the change does
     not do what its own test checks (since 0.23.0; an error with nothing failed is
     INSUFFICIENT since 0.26.0)
+  REJECT when a test that passed at the start does not pass at the end, by name
+    (0.16.0), except that ids differing only by a date or time are matched one to
+    one when the counts agree and the new ones passed (since 0.27.0)
   ACCEPT        everything required ran, nothing shows harm, nothing is unknown.
                 The reason ends by saying what it does not cover: the claim test is
                 the claimant's (code), or the claim was not checked (prose only).
@@ -943,6 +946,7 @@ def _decide(e: Evidence) -> Verdict:
         raise _Unreadable(f"assay is a {type(assay).__name__}, not a report")
 
     harm: list[str] = []
+    clock_note = ""
     finisher_ran = getattr(e, "finisher_ran", None)
     if finisher_ran is not None and not isinstance(finisher_ran, bool):
         raise _Unreadable(f"finisher_ran is a {type(finisher_ran).__name__}, not true, false or empty")
@@ -970,6 +974,13 @@ def _decide(e: Evidence) -> Verdict:
             # another added keeps the counts equal, so only the names show it.
             if before.outcomes is not None and after.outcomes is not None:
                 lost = [t for t, w in before.outcomes.items() if w == "passed" and after.outcomes.get(t) != "passed"]
+                # 0.27.0: a test whose id carries the date or time it ran under (a parameter made from the clock) gets
+                # a new id each run; pair it with its one counterpart, or it reads as removed and another added.
+                matched = _pair_by_clock(lost, before.outcomes, after.outcomes)
+                lost = [t for t in lost if t not in matched]
+                if matched:
+                    clock_note = (f"{len(matched)} test id(s) differ between the runs only by a date or time in the name "
+                                  "and were matched as the same tests")
                 if lost:
                     gone = [t for t in lost if t not in after.outcomes]
                     changed_ = [t for t in lost if t in after.outcomes]
@@ -1237,6 +1248,7 @@ def _decide(e: Evidence) -> Verdict:
     return Verdict("ACCEPT", (_accept_sentence(
         len(changed), before, after, ghost_start, ghost_end, held, total, low_only, caught, modes, floor),
         *((text_note,) if text_note else ()), *((skip_note,) if skip_note else ()),
+        *((clock_note,) if clock_note else ()),
         _claim_sentence(claim_sha) if claim_sha else NOT_A_CORRECTNESS_CHECK), NAME)
 
 
@@ -1318,6 +1330,36 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
 
 #: pytest's own message for `pytest.importorskip` when the module is not there (0.25.0).
 _IMPORTORSKIP = re.compile(r"^(?:Skipped: )?could not import '([A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z0-9_.]*)?'")
+
+
+#: Dates and times as they show up in test ids made from the clock (0.27.0). Order matters: longest forms first.
+_CLOCK = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?"
+                    r"|\d{4}-\d{2}-\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{1,2}:\d{2}:\d{2}(?:\.\d+)?"
+                    r"|\d{1,2}:\d{2}|\b1[5-9]\d{8}(?:\.\d+)?\b")
+
+
+def _pair_by_clock(lost, start: dict, end: dict) -> set[str]:
+    """Ids among `lost` gone from the end whose name, with every date and time replaced, has exactly as many gone ids
+    at the start as new ids at the end, all of those new ids passed, and the name holds a date or time at all. Anything
+    less exact is not paired, so the hold or REJECT stands."""
+    gone = [t for t in lost if t not in end]
+    new = [t for t in end if t not in start]
+    if not gone or not new:
+        return set()
+    def key(t: str) -> str:
+        return _CLOCK.sub("<time>", t)
+    out: set[str] = set()
+    by_key: dict[str, tuple[list[str], list[str]]] = {}
+    for t in gone:
+        if _CLOCK.search(t):
+            by_key.setdefault(key(t), ([], []))[0].append(t)
+    for t in new:
+        if _CLOCK.search(t) and key(t) in by_key:
+            by_key[key(t)][1].append(t)
+    for was, now in by_key.values():
+        if len(was) == len(now) and all(end[t] == "passed" for t in now):
+            out.update(was)
+    return out
 
 
 def _only_missing_package_skips(before, target: object, changed) -> list[str]:

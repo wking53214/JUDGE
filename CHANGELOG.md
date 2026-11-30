@@ -30,6 +30,12 @@ history.
 - Documentation only, no code. The README no longer says the pinned CNS is `v2.2.0` (it is `v2.3.0`, as `pyproject.toml` says), and KNOWN DEFECTS gains item 4: look-alike folder names, `text_only: true` beside `exit_code: 0` and a space-padded `unmeasured` entry are ACCEPTed (reproduced 2026-11-11, parked, not fixed). No test was edited.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
+## [0.27.0] - 2026-11-30
+
+### Changed
+
+- Test ids that differ only by a date or time are matched across the runs (the owner's decision of 2026-11-30, from the CIRCUIT held-out re-test: a test parametrized with the current clock got a new id each run, so every change, right or wrong, was REJECTed as "a test that passed at the start did not pass at the end (no longer there)"). A test that passed at the start and is gone at the end is paired when its id, with every date and time replaced (ISO date-times, dates written with `-` or `/`, `HH:MM[:SS]`, ten-digit Unix times from 2017 on; not dotted numbers, which read as versions), has as many gone ids at the start as new ids at the end, and all those new ids passed. Anything less exact is still lost. An ACCEPT then names how many ids were paired. New `tests/test_clock_ids.py`; no test edited.
+
 ## [0.26.0] - 2026-11-29
 
 ### Changed
