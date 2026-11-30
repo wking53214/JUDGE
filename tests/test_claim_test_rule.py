@@ -1,4 +1,4 @@
-"""The claim test rule (0.23.0; CNS 4.3.0 `Evidence.claim_test`; the owner's decision of 2026-11-29).
+"""The claim test rule (0.23.0; CNS 4.4.0 `Evidence.claim_test`; the owner's decision of 2026-11-29).
 
 A code change is approved only with a test of the claimant's that failed before the change and passed after it. No claim
 test is a hold; a test that passed before is a hold (it shows nothing); one that still fails after is harm; anything

@@ -105,7 +105,7 @@ def label_edits(base: dict) -> dict:
     place_listed_files(base)
     if "claim_test" in Evidence.__dataclass_fields__ and "claim_test" not in base:
         # 0.23.0: a code change is held without a claim test that failed before and passed after it. Hand-made evidence
-        # meant to be judged on something else carries one that showed the change, as a Warden on CNS 4.3.0 run with
+        # meant to be judged on something else carries one that showed the change, as a Warden on CNS 4.4.0 run with
         # --claim-test would write it; a test about the claim test itself sets `claim_test` explicitly.
         base = {**base, "claim_test": SHOWN_CLAIM_TEST}
     if "edit_sources" not in Evidence.__dataclass_fields__ or "edit_sources" in base:

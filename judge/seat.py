@@ -1214,7 +1214,7 @@ def _decide(e: Evidence) -> Verdict:
     if changed and after is None and code:
         harm.append("code changed and no final suite result was given")
 
-    # 0.23.0, the claim test (CNS 4.3.0, Evidence.claim_test): a code change is approved only with a test of the
+    # 0.23.0, the claim test (CNS 4.4.0, Evidence.claim_test): a code change is approved only with a test of the
     # claimant's that failed before it and passed after it (the owner's decision of 2026-11-29, from the CIRCUIT
     # benchmark, where a fix, a no-op and a wrong patch were all ACCEPTed on one bug).
     claim_harm, claim_unknown, claim_sha = _claim_test(getattr(e, "claim_test", None), bool(code))
