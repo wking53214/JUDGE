@@ -82,7 +82,7 @@ def test_each_record_ran_the_live_circuit_at_the_pins(name: str) -> None:
 def test_the_record_names_the_cns_release_in_the_pin() -> None:
     # Warden's record carries no CNS version, so the run's CNS is the one written beside the pin; this keeps the README's
     # claim that the run used the pinned CNS tied to the pin text.
-    assert _pin("cns") == "v4.2.0"
+    assert _pin("cns") == "v4.3.0"
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))
