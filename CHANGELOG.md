@@ -30,6 +30,16 @@ history.
 - Documentation only, no code. The README no longer says the pinned CNS is `v2.2.0` (it is `v2.3.0`, as `pyproject.toml` says), and KNOWN DEFECTS gains item 4: look-alike folder names, `text_only: true` beside `exit_code: 0` and a space-padded `unmeasured` entry are ACCEPTed (reproduced 2026-11-11, parked, not fixed). No test was edited.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
+## [0.27.2] - 2026-11-30
+
+### Fixed
+
+From the independent review's re-check (CIRCUIT-benchmark runs/REVIEW-upgrade.md, "Re-check after fixes"):
+- B2: an id that carries a date as test data (`test_leap[2000-2-29]`, a duration, a date with no time) was still paired. Each id must now carry one full date and time (an ISO date-time, or one date and one time with seconds), and the new one must be the same or up to one day later than the one it replaces.
+- B4: a helper module or a `conftest.py` that runs `doctest` named no collected file. Any `.py` file in the project that names `doctest` now keeps the prompt held (a scan that cannot finish keeps it held too).
+- S5: a claim test run that ran must give its exit code.
+New cases in `tests/test_review_fixes_0_27_1.py`; no test edited.
+
 ## [0.27.1] - 2026-11-30
 
 ### Fixed

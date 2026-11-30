@@ -60,3 +60,47 @@ def test_an_import_error_before_is_named_as_such_in_the_accept():
     claim = {**SHOWN_CLAIM_TEST, "before": {**SHOWN_CLAIM_TEST["before"], "failed": 0, "errors": 1}}
     v = _d(claim_test=claim)
     assert v.decision == "ACCEPT" and "could not run before the change (it errored" in v.reasons[-1]
+
+
+# --- 0.27.2: the re-check's bypasses -----------------------------------------------------------------------------
+
+def test_dates_that_are_test_data_are_not_paired():
+    for was, now in (("t.py::test_leap[2000-2-29]", "t.py::test_leap[2004-2-29]"),
+                     ("t.py::test_d[01:00:00]", "t.py::test_d[02:30:00]"),
+                     ("t.py::test_d[1-2-2020]", "t.py::test_d[3-4-2021]"),
+                     ("t.py::test_d[2026-11-30 10:00:00]", "t.py::test_d[2026-12-05 10:00:00]"),
+                     ("t.py::test_d[2026-11-30 10:00:05]", "t.py::test_d[2026-11-30 10:00:01]")):
+        v = _d(suite_before=_named(("t.py::ok", "passed"), (was, "passed")),
+               suite_after=_named(("t.py::ok", "passed"), (now, "passed")))
+        assert v.decision == "REJECT", (was, now)
+
+
+def test_a_clock_reading_a_few_seconds_later_is_paired():
+    v = _d(suite_before=_named(("t.py::ok", "passed"), ("t.py::test_dt[00:06:55 2026-11-30]", "passed")),
+           suite_after=_named(("t.py::ok", "passed"), ("t.py::test_dt[00:06:59 2026-11-30]", "passed")))
+    assert v.decision == "ACCEPT", v.reasons
+
+
+DOC = 'def add(a, b):\n    """\n    >>> add(1, 2)\n    3\n    """\n    return a + b\n'
+
+
+def _doc_run(tmp_path, extra_files):
+    for rel, text in {"pkg/calc.py": DOC, "tests/test_other.py": "def test_x():\n    pass\n", **extra_files}.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text, encoding="utf-8")
+    suite = _named(("tests/test_other.py::test_x", "passed"))
+    return _d(target=str(tmp_path), changed=(("pkg/calc.py", "write"),), suite_before=suite, suite_after=suite)
+
+
+def test_a_helper_or_conftest_that_runs_doctest_keeps_the_hold(tmp_path):
+    assert _doc_run(tmp_path, {}).decision == "ACCEPT"
+    for rel in ("tests/helpers.py", "conftest.py"):
+        v = _doc_run(tmp_path / rel.replace("/", "_"), {rel: "import doctest\n"})
+        assert v.decision == "INSUFFICIENT", rel
+
+
+def test_a_claim_test_run_without_an_exit_code_is_held():
+    from conftest import SHOWN_CLAIM_TEST
+    claim = {**SHOWN_CLAIM_TEST, "after": {**SHOWN_CLAIM_TEST["after"], "exit_code": None}}
+    v = _d(claim_test=claim)
+    assert v.decision == "INSUFFICIENT" and any("exit code is missing" in r for r in v.reasons)

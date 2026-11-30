@@ -96,7 +96,7 @@ THE RULES, in order. The first group that fires decides.
       can explain, declined removals with no declined cycle, or a last cycle
       that was REFUSED, PUT_BACK or SUITE_RED (the loop never converged)
     a code file was changed and no claim test was given (Evidence.claim_test, CNS
-      4.3.0; the owner's decision of 2026-11-29), or the claim test already passed
+      4.4.0; the owner's decision of 2026-11-29), or the claim test already passed
       before the change, did not run, passed nothing or skipped part of itself on
       the final tree, or its result cannot be read or does not name its file by
       sha256 (since 0.23.0)
@@ -796,7 +796,42 @@ def _collected_files(before, after, target: object = None) -> set[str] | None:
                 return None
         except (OSError, ValueError, RuntimeError):
             return None
+    # 0.27.2 (upgrade review re-check): a helper module or a conftest.py can run the examples too, under an id that
+    # names another file, so any Python file in the project that uses `doctest` keeps the prompt held.
+    if _project_uses_doctest(root):
+        return None
     return {_norm_path(r) for r in raw}
+
+
+_SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", ".venv", "venv", ".tox", ".nox", "__pycache__", "site-packages"}
+_DOCTEST_SCAN_LIMIT = 20000
+
+
+def _project_uses_doctest(root: Path) -> bool:
+    """True when any .py file under the project names `doctest`, or the scan could not finish (too many files, or one
+    unreadable): a check that could not run is not a pass."""
+    seen = 0
+    stack = [root]
+    try:
+        while stack:
+            folder = stack.pop()
+            for path in folder.iterdir():
+                if path.is_symlink():
+                    continue
+                if path.is_dir():
+                    if path.name not in _SKIP_DIRS:
+                        stack.append(path)
+                    continue
+                if path.suffix != ".py":
+                    continue
+                seen += 1
+                if seen > _DOCTEST_SCAN_LIMIT or path.stat().st_size > _EMBEDDED_READ_LIMIT:
+                    return True
+                if re.search(r"\bdoctest\b", path.read_bytes().decode("utf-8", errors="ignore")):
+                    return True
+    except (OSError, ValueError, RuntimeError):
+        return True
+    return False
 
 
 def _doctests_not_collected(name: str, path: str, text: str, collected: set[str] | None) -> bool:
@@ -1307,10 +1342,10 @@ def _claim_run(run: object) -> tuple[dict[str, int] | None, str]:
         return None, "its xpassed count is not a whole number"
     out["xpassed"] = xp
     code = run.get("exit_code")
-    if code is not None and not _is_count(code):
-        return None, "its exit code is not a whole number"
+    if not _is_count(code):
+        return None, "its exit code is missing or not a whole number"
     red = out["failed"] + out["errors"] > 0
-    if code is not None and (code == 0) == red:
+    if (code == 0) == red:
         return None, f"its exit code ({code}) disagrees with its counts"
     if str(run.get("reason") or "").strip():
         return None, f"Warden noted a problem with the run ({str(run.get('reason'))[:120]})"
@@ -1397,9 +1432,55 @@ def _pair_by_clock(lost, start: dict, end: dict) -> set[str]:
         if _CLOCK.search(t) and key(t) in by_key:
             by_key[key(t)][1].append(t)
     for was, now in by_key.values():
-        if len(was) == len(now) and all(end[t] == "passed" for t in now):
+        if len(was) != len(now) or not all(end[t] == "passed" for t in now):
+            continue
+        # 0.27.2 (upgrade review re-check): the id alone cannot tell a clock reading from a date that is test data
+        # (`test_leap[2000-2-29]`), so each id must carry a full date and time, and the new one must be the same or up
+        # to a day later than the one it replaces, as a clock read during the two runs of one Warden run would be.
+        then, now_ = sorted((_when(t), t) for t in was), sorted((_when(t), t) for t in now)
+        if any(a is None or b is None for (a, _), (b, _) in zip(then, now_, strict=True)):
+            continue
+        if all(0 <= b - a <= 86400 for (a, _), (b, _) in zip(then, now_, strict=True)):  # type: ignore[operator]
             out.update(was)
     return out
+
+
+def _days(y: int, m: int, d: int) -> int | None:
+    """Days since 1970-01-01 for a real calendar date, or None (Howard Hinnant's days-from-civil)."""
+    leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+    if not 1 <= m <= 12 or not 1 <= d <= (31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[m - 1]:
+        return None
+    y -= m <= 2
+    era = y // 400
+    yoe = y - era * 400
+    doy = (153 * (m + (-3 if m > 2 else 9)) + 2) // 5 + d - 1
+    return era * 146097 + yoe * 365 + yoe // 4 - yoe // 100 + doy - 719468
+
+
+def _when(tid: str) -> int | None:
+    """The one date and time an id carries (an ISO date-time, or one date and one time with seconds anywhere in it),
+    as seconds since 1970 ignoring any zone, or None when it carries anything else."""
+    days: list[int] = []
+    secs: list[int] = []
+    for m in _CLOCK.finditer(tid):
+        tok = m.group(0).translate({ord("/"): "-", ord("T"): " "})
+        date_part, _, time_part = tok.partition(" ")
+        if ":" in date_part:
+            date_part, time_part = "", date_part
+        if date_part:
+            parts = [int(x) for x in date_part.split("-")]
+            day = _days(*parts) if len(date_part.split("-")[0]) == 4 else _days(parts[2], parts[0], parts[1])
+            if day is None:
+                return None
+            days.append(day)
+        if time_part:
+            hms = re.match(r"(\d{2}):(\d{2}):(\d{2})", time_part)
+            if not hms:
+                return None
+            secs.append(int(hms.group(1)) * 3600 + int(hms.group(2)) * 60 + int(hms.group(3)))
+    if len(days) == 1 and len(secs) == 1:
+        return days[0] * 86400 + secs[0]
+    return None
 
 
 def _only_missing_package_skips(before, target: object, changed) -> list[str]:
