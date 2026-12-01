@@ -1,4 +1,4 @@
-"""The real Warden names its tests, and the Judge compares them (live from the Warden pin `8c573b2`).
+"""The real Warden names its tests, and the Judge compares them (live from the Warden pin `6e1d02b`).
 
 JUDGE 0.16.0 compares a suite before and after by test name when both runs carry `test_outcomes`; Warden PR #83 made
 its pytest runner fill them. These tests run the pinned Warden's suite runner on real projects and hand the results to
