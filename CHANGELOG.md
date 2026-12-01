@@ -8,6 +8,7 @@ history.
 
 ### Added
 
+
 - README ROAD TO 1.0.0 must-have 2 records phase 1 as merged (2026-11-28, `a064cc1`); phase 2 (Warden signs) and phase 3 (recorded signed run) remain, each needing the owner's OK first.
 - Owner's ruling of 2026-11-28 recorded in `REVIEW.md` and in README ROAD TO 1.0.0 must-have 1: an outside reviewer is someone who did not write, commit to or direct changes to this repository and is not the maintainer's own assistant. It replaces the assumption the guide made before. Documentation only; no code, rule or test changed.
 - `REVIEW.md` after a red-team of the guide (2026-11-28): a section on who the Judge is meant to stop and who it is not, a stated assumption about who counts as an outside reviewer (the owner has not decided), nine more probes (a named test replaced at equal counts, `text_only` with an exit code, a look-alike letter and an upper-case folder in a test path, a grown Ghost baseline, an edit into `.git`, an unmeasured check, no attacks, a forged suite), the real run records to read, a note that install needs github.com, and two more questions (reading the input two ways, and the boundary). `tests/test_review_package.py` runs all the probes and checks that every section the guide points at exists. Documentation and one test file only; no code and no rule changed.
@@ -16,6 +17,7 @@ history.
 
 ### Changed
 
+- The CNS pin moves from `v4.3.0` to `v4.4.0` (`3c33217`) and the Warden pin from `8c573b2` to `6e1d02b` (Warden PR #88, whose CNS pin is `v4.4.0`; still Warden 1.0.0), in `pyproject.toml`, the CI `warden` job, the README and the tests that state them. Why: the circuit moves to CNS `v4.4.0` together, because pip cannot install two CNS URLs. No Judge rule changed in this step.
 - The Warden pin moves from `6feb031097c2d2ed0ad13844598c5ce5e4179e7b` to `8c573b267d238a3637154f069488adb23b240496`, the head of Warden's `main` (Warden PR #85 and #86: its CNS pin is `v4.3.0` and its ghost_tools pin is `fcff0a0`), in `pyproject.toml` (the `warden` extra) and `.github/workflows/tests.yml`. Why: the old Warden requires CNS `v4.2.0`, so the CNS repository's `stack` job could not install it next to CNS `v4.3.0`. No Judge code changed; the recorded whole-circuit run fixtures still describe the run made at `6feb031`. Pre-existing test edited: `tests/test_circuit_run.py::test_each_record_ran_the_live_circuit_at_the_pins` compared the records' Warden commit with the current pin; it now compares it with the commit the run was made at (`6feb031`), because the pin moved and the run was not repeated (it needs the owner's grant). Nothing else in the test changed. The README says the run was not repeated at the new pin.
 - The Warden pin moves from `a0a8e36d8d672fe3f7f5be12445a18dd343e0ac0` to `6feb031097c2d2ed0ad13844598c5ce5e4179e7b`, the head of Warden's `main`, which holds both Warden PR #83 (the pytest runner names every test in `test_outcomes`) and PR #84 (ghost_tools `491b870`); Warden 1.0.0 at both, CNS `v4.2.0` at both. In `pyproject.toml` and the CI `warden` job. Reason: `a0a8e36` was cut before #83 merged, so the Warden the Judge was tested with sent no test names and 0.16.0's comparison by name never ran against it. New `tests/test_names_from_real_warden.py` runs the pinned Warden's suite runner and checks that it names its tests, that a swapped test is REJECTed and that the same tests are ACCEPTed. No Judge code changed and no test was edited.
 
@@ -30,6 +32,65 @@ history.
 - Documentation only, no code. The README no longer says the pinned CNS is `v2.2.0` (it is `v2.3.0`, as `pyproject.toml` says), and KNOWN DEFECTS gains item 4: look-alike folder names, `text_only: true` beside `exit_code: 0` and a space-padded `unmeasured` entry are ACCEPTed (reproduced 2026-11-11, parked, not fixed). No test was edited.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
+## [0.27.2] - 2026-11-30
+
+### Fixed
+
+From the independent review's re-check (CIRCUIT-benchmark runs/REVIEW-upgrade.md, "Re-check after fixes"):
+- B2: an id that carries a date as test data (`test_leap[2000-2-29]`, a duration, a date with no time) was still paired. Each id must now carry one full date and time (an ISO date-time, or one date and one time with seconds), and the new one must be the same or up to one day later than the one it replaces.
+- B4: a helper module or a `conftest.py` that runs `doctest` named no collected file. Any `.py` file in the project that names `doctest` now keeps the prompt held (a scan that cannot finish keeps it held too).
+- S5: a claim test run that ran must give its exit code.
+New cases in `tests/test_review_fixes_0_27_1.py`; no test edited.
+
+## [0.27.1] - 2026-11-30
+
+### Fixed
+
+Findings of the independent review of the upgrade (CIRCUIT-benchmark runs/REVIEW-upgrade.md):
+- B2: the clock pairing read pytest's dash-joined parameter ids, `HH:MM`-like ids and ten-digit numbers as times, so a swapped test (`test_r[0-10-20]` for `test_r[5-10-20]`) was ACCEPTed. Only real calendar dates (`YYYY-MM-DD`, `MM-DD-YYYY` or `MM/DD/YYYY` with a 19xx or 20xx year) and clock times with seconds count now, and not when they touch other digits.
+- B3: the missing-package skip exception never read a deleted file. A deleted file is now read as it was in the last commit; one that cannot be read keeps the hold.
+- B4: the doctest exception applied when pytest's root lay above the project (every id carried a prefix) or when a collected test ran the examples through `doctest`. Now every collected id must name a file in the project folder, and no collected Python file may use `doctest`; otherwise which files were collected is unknown and the prompt holds.
+- S4: an ACCEPT whose claim test only errored before the change says so ("could not run before the change"), instead of "failed".
+- S5: the claim test's exit code must agree with its counts, a reason Warden wrote beside a run that ran is unknown, and `xpassed` (counted when given) at the end is unknown.
+- S7: the skip exception needs pytest's whole message, `could not import 'X': No module named 'X'`.
+New `tests/test_review_fixes_0_27_1.py`. Tests edited for this change, both added in this release series: `tests/test_claim_test_rule.py::test_an_unclear_final_result_is_held` (the reworded message and three new cases) and `tests/test_doctest_prompt.py::_judge` (it now writes the file its ids name), plus two new cases there.
+
+## [0.27.0] - 2026-11-30
+
+### Changed
+
+- Test ids that differ only by a date or time are matched across the runs (the owner's decision of 2026-11-30, from the CIRCUIT held-out re-test: a test parametrized with the current clock got a new id each run, so every change, right or wrong, was REJECTed as "a test that passed at the start did not pass at the end (no longer there)"). A test that passed at the start and is gone at the end is paired when its id, with every date and time replaced (ISO date-times, dates written with `-` or `/`, `HH:MM[:SS]`, ten-digit Unix times from 2017 on; not dotted numbers, which read as versions), has as many gone ids at the start as new ids at the end, and all those new ids passed. Anything less exact is still lost. An ACCEPT then names how many ids were paired. New `tests/test_clock_ids.py`; no test edited.
+
+## [0.26.0] - 2026-11-29
+
+### Changed
+
+- A claim test that only errored on the final tree (errors, nothing failed) is INSUFFICIENT, not REJECT: an import or fixture that broke shows neither that the change works nor that it does not. A claim test with a failure at the end is still REJECT. Reason: the held-out re-test of 2026-11-29 (CIRCUIT-benchmark-key heldout/retest) found four real fixes REJECTed because the claim test could not import a src-layout project (Warden now keeps the target's `pythonpath`). One test edited for this change: in `tests/test_claim_test_rule.py::test_a_claim_test_that_still_fails_after_is_harm` the case that had one error and no failure now also has one failure (an error alone is the new held case, `test_a_claim_test_that_only_errors_after_is_held_not_harm`).
+
+## [0.25.0] - 2026-11-29
+
+### Changed
+
+- Skips for a missing optional package no longer hold a code change that does not touch it (the owner's decision of 2026-11-29, from the CIRCUIT benchmark: tqdm's pandas and keras tests, skipped because those packages were absent, held every change). The suite run's `skip_reasons` (Warden's pytest runner: each skipped test's id and pytest's message) is read, and `skip_reasons` joins `ROW_ATTRIBUTES` and the command line's suite fields. The "some tests did not run" hold is lifted only when nothing was xfailed, the tests are named, every skipped test has a message and the messages and the named skips agree, every message is pytest's `could not import 'X'`, every changed code file can be read and none names one of those packages as a word. The ACCEPT then carries a reason naming the packages and saying that what those tests check was not measured. An unreadable `skip_reasons` is unknown. New `tests/test_missing_package_skips.py`; no test edited.
+
+## [0.24.0] - 2026-11-29
+
+### Changed
+
+- The doctest prompt holds only when the measured suite runs doctests from the file (the owner's decision of 2026-11-29, from the CIRCUIT benchmark: every edit to tqdm's `_tqdm.py` was held for its `>>>` examples, though tqdm never collects doctests). A written or replaced `.py` or `.pyi` file whose only test mark is the `>>>` prompt is no longer held when both suite runs name their tests (`test_outcomes`) and no test id of either run is from that file (pytest names a doctest `path::module.name`). Every other mark (`def test`, `class Test`, the words doctest and unittest) still holds, a file the suite did collect from still holds, and without test names at both ends nothing changes. New `tests/test_doctest_prompt.py`; no test edited.
+
+## [0.23.0] - 2026-11-29
+
+### Added
+
+- The claim test rule (the owner's decision of 2026-11-29, from the CIRCUIT benchmark: a fix, a comment-only patch and a wrong patch were all ACCEPTed on one bug). The Judge reads `Evidence.claim_test` (CNS 4.4.0; Warden's `--claim-test`): a test file of the claimant's, run before the change and on the final tree. A code change (any written, replaced or deleted file that is not prose, links followed) is ACCEPTed only if the claim test failed or errored before it and, on the final tree, ran with at least one test passing and nothing failed, errored, skipped or xfailed. No claim test is INSUFFICIENT (`NO_CLAIM_TEST`); so is a claim test that passed before (it shows nothing), did not run, passed nothing or skipped part of itself at the end, and any result that is not a record, lacks a count or does not name its file by a lower-case sha256. Still failing at the end is REJECT. A prose-only change needs none. The ACCEPT's last reason names the claim test by its sha256 prefix and says it is the claimant's, so a weak test shows little; a prose-only ACCEPT keeps `NOT_A_CORRECTNESS_CHECK`. `claim_test` joins `ROW_ATTRIBUTES`, so the CNS connector's digest covers it. Under a CNS without the field, every code change is held. New `tests/test_claim_test_rule.py`.
+- Tests edited for this change, each only where it asserted what this release changes: `tests/conftest.py::label_edits` gives hand-made evidence a claim test that showed the change unless the test sets `claim_test` (as it gives `edit_sources` labels since 0.9.0), so tests about other rules keep testing them; `tests/test_failed_ids.py::_accepted` adds the same claim test to its copy of the recorded run; `tests/test_circuit_run.py::test_the_same_evidence_judged_again_gets_the_same_verdict` now expects the recorded ACCEPT to be held for the missing claim test alone and the recorded hold to carry that reason too (the REJECT is unchanged); `tests/test_real_evidence.py::test_real_evidence_is_accepted` and `test_real_evidence_is_accepted_by_the_command_line` expect the two real records that change code to be held with `NO_CLAIM_TEST` as their only reason (exit 1); `tests/test_accept_is_not_correctness.py` (added in 0.22.0) was rewritten on hand-made evidence for both ACCEPT sentences. No fixture or recorded run was changed.
+
+## [0.22.0] - 2026-11-29
+
+### Added
+
+- Every ACCEPT ends with one more reason, `NOT_A_CORRECTNESS_CHECK` in `judge/seat.py`: "what the change claims to do was not checked: this ACCEPT means no harm was found and nothing required was left unmeasured, not that the change is correct". Reason: the CIRCUIT benchmark of 2026-11-29 (CIRCUIT-benchmark, runs/bip-PySnooper-3-FINDING.md) saw an upstream fix, a comment-only patch that left the bug in place and a wrong patch all ACCEPTed with the same reason on one bug. No rule changed: the same evidence gets the same decision as before. New `tests/test_accept_is_not_correctness.py`. One test edited, for this change only: `tests/test_circuit_run.py::test_the_same_evidence_judged_again_gets_the_same_verdict` now expects the recorded reasons plus the new sentence for the ACCEPT record (the recorded run predates it); the fixture is unchanged.
 
 ## [0.21.0] - 2026-11-28
 

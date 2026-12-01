@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from conftest import with_project
+from judge.seat import NO_CLAIM_TEST
 from judge import Judge
 from judge.cli import evidence_from_data, main
 from judge.seat import CNS_DECLARES_EDIT_SOURCES
@@ -72,19 +73,28 @@ def test_the_nine_real_evidence_files_are_present():
     assert len(REAL) == 9, [p.name for p in REAL]
 
 
+def _changes_code(data) -> bool:
+    return any(not p.lower().endswith((".md", ".rst", ".txt")) for p, _ in data["changed"])
+
+
 @pytest.mark.parametrize("path", ALL, ids=_ids(ALL))
 def test_real_evidence_is_accepted(path):
     data = _load(path)
     verdict = Judge().decide(evidence_from_data(data))
-    assert verdict.decision == "ACCEPT", verdict.reasons
+    if _changes_code(data):
+        # 0.23.0: these runs changed code and gave no claim test; that is now their only reason to be held.
+        assert (verdict.decision, verdict.reasons) == ("INSUFFICIENT", (NO_CLAIM_TEST,)), verdict.reasons
+    else:
+        assert verdict.decision == "ACCEPT", verdict.reasons
 
 
 @pytest.mark.parametrize("path", ALL, ids=_ids(ALL))
 def test_real_evidence_is_accepted_by_the_command_line(path, tmp_path, capsys):
     copy_path = tmp_path / path.name
     copy_path.write_text(json.dumps(_load(path)), encoding="utf-8")
-    assert main(["decide", str(copy_path)]) == 0
-    assert json.loads(capsys.readouterr().out)["decision"] == "ACCEPT"
+    code = _changes_code(_load(path))  # 0.23.0: held for the missing claim test, exit 1
+    assert main(["decide", str(copy_path)]) == (1 if code else 0)
+    assert json.loads(capsys.readouterr().out)["decision"] == ("INSUFFICIENT" if code else "ACCEPT")
 
 
 def test_every_real_file_ends_on_a_converged_cycle_and_has_a_green_start():

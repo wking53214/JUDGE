@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "judge"
-version = "0.21.0"
+version = "0.27.2"
 description = "The third party that decides. Reads the evidence of a whole run and says ACCEPT, REJECT or INSUFFICIENT. Measures nothing, writes nothing."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,9 +24,9 @@ classifiers = [
 ]
 # The runtime dependency is CNS, the shared rows (cns.seat) and gate contract (cns.gate).
 # It is pinned by release tag, spelled the same way in every repository of the stack (CNS's seat_pins check compares the
-# text, and pip treats a tag URL and a commit URL as two sources). The comment names the commit the tag peels to (v4.3.0 is a lightweight tag, so the commit is the tag itself).
+# text, and pip treats a tag URL and a commit URL as two sources). The comment names the commit the tag peels to (v4.4.0 is a lightweight tag, so the commit is the tag itself).
 dependencies = [
-    "cns @ git+https://github.com/wking53214/CNS.git@v4.3.0",  # v4.3.0 = 3f033c3d4dbefefdc8e1517696466de8cc7932f5
+    "cns @ git+https://github.com/wking53214/CNS.git@v4.4.0",  # v4.4.0 = 3c3321710eba7549bd13ee4c7e227399e4021722
 ]
 
 [project.urls]
@@ -42,7 +42,7 @@ judge = "judge.cli:main"
 # To bump: see "Bumping the Warden pin" in README.md. CI checks out the same commit (.github/workflows/tests.yml);
 # tests/test_warden_pin.py fails if the two disagree.
 warden = [
-    "warden @ git+https://github.com/wking53214/Warden.git@8c573b267d238a3637154f069488adb23b240496",  # Warden 1.0.0
+    "warden @ git+https://github.com/wking53214/Warden.git@6e1d02b9544c0fa96b41612f7edb9e9a4cc2b576",  # Warden 1.0.0
 ]
 # Signed evidence (0.21.0): SIGNET's key registry and checker. Optional, so a plain install still needs only CNS; without it a signed
 # package, or --require-signed, is refused with a reason. The pin is a full SIGNET commit; CI's signed job installs this extra.

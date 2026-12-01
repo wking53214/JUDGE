@@ -62,7 +62,10 @@ THE RULES, in order. The first group that fires decides.
       (a missing floor is never read as zero; only a floor of 0 given on purpose
       is allowed, and the reason says so), or ASSAY lists no failure modes at all
     Ghost's baseline report is missing, so suppressed findings are unknown
-    some tests did not run before, and code was changed
+    some tests did not run before, and code was changed, unless every one was
+      skipped by pytest.importorskip for a package that is not installed, the
+      skips agree with the tests by name, none was xfailed and no changed code
+      file names one of those packages (since 0.25.0; the ACCEPT then says so)
     the Warden reports a check that never ran (anything but 'judge')
     the labels in edit_sources (where each listed edit came from) contradict the
       edits: not one per edit, a cycle that applied nothing, an applied cycle with
@@ -75,7 +78,9 @@ THE RULES, in order. The first group that fires decides.
       #[cfg(test)], a Python doctest or test function, a Vitest in-source test, an
       Elixir doctest, a JUnit, xUnit, XCTest, PHPUnit or Minitest marker): held for a
       named human like a test file, except a Rust file whose test module and doc
-      comments are exactly as in the project's last commit (since 0.15.0); one that
+      comments are exactly as in the project's last commit (since 0.15.0), and a
+      Python file whose only mark is the doctest prompt when both suite runs name
+      their tests and none came from that file (since 0.24.0); one that
       is there but cannot be read, or is listed but not in the project folder (the
       owner's ruling of 2026-11-27), is held too
     a deleted code file held such tests in the project's last commit (read from .git
@@ -90,7 +95,20 @@ THE RULES, in order. The first group that fires decides.
       edit that no cycle applied and no finishing step after a converged loop
       can explain, declined removals with no declined cycle, or a last cycle
       that was REFUSED, PUT_BACK or SUITE_RED (the loop never converged)
+    a code file was changed and no claim test was given (Evidence.claim_test, CNS
+      4.4.0; the owner's decision of 2026-11-29), or the claim test already passed
+      before the change, did not run, passed nothing or skipped part of itself on
+      the final tree, or its result cannot be read or does not name its file by
+      sha256 (since 0.23.0)
+  REJECT also when the claim test still fails on the final tree: the change does
+    not do what its own test checks (since 0.23.0; an error with nothing failed is
+    INSUFFICIENT since 0.26.0)
+  REJECT when a test that passed at the start does not pass at the end, by name
+    (0.16.0), except that ids differing only by a date or time are matched one to
+    one when the counts agree and the new ones passed (since 0.27.0)
   ACCEPT        everything required ran, nothing shows harm, nothing is unknown.
+                The reason ends by saying what it does not cover: the claim test is
+                the claimant's (code), or the claim was not checked (prose only).
 
 A run that changed nothing is ACCEPTed only if the evidence is complete.
 
@@ -523,7 +541,8 @@ _SUITE_COUNTS = ("passed", "failed", "errors", "skipped", "xfailed")
 ROW_ATTRIBUTES = frozenset({
     "target", "scope", "changed", "cycles", "declined", "judging_files_touched", "suite_before", "suite_after",
     "ghost_before", "ghost_after", "ghost_severity", "unmeasured", "swizzle_proofs", "attacks", "assay", "finisher_ran",
-    "ghost_baseline_before", "ghost_baseline_after", "ghost_baseline", "edit_sources",
+    "ghost_baseline_before", "ghost_baseline_after", "ghost_baseline", "edit_sources", "claim_test",
+    "skip_reasons",
     "ran", "reason", "text_only", "xpassed", "test_outcomes", "failed_ids", *_SUITE_COUNTS, *_EXIT_NAMES, *_FORGED_NAMES,
 })
 #: The words a suite may give for one test's outcome (0.16.0), and the count each one must agree with.
@@ -604,6 +623,15 @@ class _Suite:
         # not used to decide anything, but it must agree with the counts: a list that names a failure while the counts
         # say none failed, or names more failures than the counts hold, contradicts itself. A shorter list is allowed,
         # because Warden keeps only the first ten and keeps none when its plugin's file was garbled.
+        # 0.25.0: Warden's pytest runner gives pytest's own message for each skipped test. A shape the Judge does not
+        # know is unreadable, never "not given".
+        self.skip_reasons: dict[str, str] | None = None
+        why = getattr(run, "skip_reasons", None)
+        if why is not None:
+            if not isinstance(why, (tuple, list)) or not all(
+                    isinstance(e, (tuple, list)) and len(e) == 2 and all(isinstance(x, str) for x in e) for e in why):
+                raise _Unreadable(f"{name}.skip_reasons is not a list of (test id, message) pairs")
+            self.skip_reasons = {tid: msg for tid, msg in why}
         self.failed_ids_mismatch = ""
         ids = getattr(run, "failed_ids", None)
         if ids is not None:
@@ -740,8 +768,84 @@ def _symlink_target(target: object, path: str):
     return "OUTSIDE" if rel == ".." or rel.startswith("../") else rel
 
 
+#: The Python doctest prompt, the one mark a measured suite may show to be no test at all (0.24.0).
+_PY_DOCTEST_PROMPT = _EMBEDDED_TEST_MARKS["py"][0]
+
+
+def _collected_files(before, after, target: object = None) -> set[str] | None:
+    """The files any test of either suite run was collected from, by the path part of its id (pytest names a doctest
+    `pkg/mod.py::pkg.mod.func`), or None when that is not known: either run names no tests; or (0.27.1, from the
+    upgrade review) some id's path is not a file inside the project folder, as when pytest's root lies above the project
+    and every id carries a prefix; or some collected file uses `doctest` itself (a test calling `doctest.testmod` runs
+    the examples under its own id)."""
+    if before is None or after is None or before.outcomes is None or after.outcomes is None:
+        return None
+    if not isinstance(target, str) or not target or "\0" in target:
+        return None
+    try:
+        root = Path(target).resolve()
+    except (OSError, ValueError, RuntimeError):
+        return None
+    raw = {tid.split("::", 1)[0].removesuffix(" [collect]") for run in (before, after) for tid in run.outcomes}
+    for rel in raw:
+        try:
+            real = (root / rel.translate(_SLASH)).resolve()
+            if not real.is_relative_to(root) or not real.is_file() or real.stat().st_size > _EMBEDDED_READ_LIMIT:
+                return None
+            if real.suffix in (".py", ".pyi") and re.search(r"\bdoctest\b", real.read_text("utf-8", errors="replace")):
+                return None
+        except (OSError, ValueError, RuntimeError):
+            return None
+    # 0.27.2 (upgrade review re-check): a helper module or a conftest.py can run the examples too, under an id that
+    # names another file, so any Python file in the project that uses `doctest` keeps the prompt held.
+    if _project_uses_doctest(root):
+        return None
+    return {_norm_path(r) for r in raw}
+
+
+_SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", ".venv", "venv", ".tox", ".nox", "__pycache__", "site-packages"}
+_DOCTEST_SCAN_LIMIT = 20000
+
+
+def _project_uses_doctest(root: Path) -> bool:
+    """True when any .py file under the project names `doctest`, or the scan could not finish (too many files, or one
+    unreadable): a check that could not run is not a pass."""
+    seen = 0
+    stack = [root]
+    try:
+        while stack:
+            folder = stack.pop()
+            for path in folder.iterdir():
+                if path.is_symlink():
+                    continue
+                if path.is_dir():
+                    if path.name not in _SKIP_DIRS:
+                        stack.append(path)
+                    continue
+                if path.suffix != ".py":
+                    continue
+                seen += 1
+                if seen > _DOCTEST_SCAN_LIMIT or path.stat().st_size > _EMBEDDED_READ_LIMIT:
+                    return True
+                if re.search(r"\bdoctest\b", path.read_bytes().decode("utf-8", errors="ignore")):
+                    return True
+    except (OSError, ValueError, RuntimeError):
+        return True
+    return False
+
+
+def _doctests_not_collected(name: str, path: str, text: str, collected: set[str] | None) -> bool:
+    """True when a Python file's only test mark is the doctest prompt and the measured suite, which names its tests at
+    both ends, collected nothing from this file: its examples are not tests in this run, so an edit beside them changes
+    no test the suite runs (0.24.0, the owner's decision of 2026-11-29). Every other mark still holds."""
+    if collected is None or not name.endswith((".py", ".pyi")) or _norm_path(path) in collected:
+        return False
+    marks = _EMBEDDED_TEST_MARKS["py" if name.endswith(".py") else "pyi"]
+    return all(m.pattern == _PY_DOCTEST_PROMPT.pattern or not m.search(text) for m in marks)
+
+
 def _embedded_tests(target: object, changed, skip, deleted: list[str], deleted_unread: list[tuple[str, str]],
-                    missing: list[str]) -> tuple[list[str], list[str]]:
+                    missing: list[str], collected: set[str] | None = None) -> tuple[list[str], list[str]]:
     """Written or replaced code files that hold tests of their own, and those that could not be read to look.
 
     Deleted code files go into `deleted` (their committed copy held tests) and `deleted_unread` (path, why not read).
@@ -803,6 +907,8 @@ def _embedded_tests(target: object, changed, skip, deleted: list[str], deleted_u
             continue
         if any(m.search(text) for m in marks):
             if name.endswith(".rs") and _rust_tests_untouched(root, path, text):
+                continue
+            if _doctests_not_collected(name, path, text, collected):
                 continue
             found.append(path)
     return found, unreadable
@@ -894,6 +1000,7 @@ def _decide(e: Evidence) -> Verdict:
         raise _Unreadable(f"assay is a {type(assay).__name__}, not a report")
 
     harm: list[str] = []
+    clock_note = ""
     finisher_ran = getattr(e, "finisher_ran", None)
     if finisher_ran is not None and not isinstance(finisher_ran, bool):
         raise _Unreadable(f"finisher_ran is a {type(finisher_ran).__name__}, not true, false or empty")
@@ -921,6 +1028,13 @@ def _decide(e: Evidence) -> Verdict:
             # another added keeps the counts equal, so only the names show it.
             if before.outcomes is not None and after.outcomes is not None:
                 lost = [t for t, w in before.outcomes.items() if w == "passed" and after.outcomes.get(t) != "passed"]
+                # 0.27.0: a test whose id carries the date or time it ran under (a parameter made from the clock) gets
+                # a new id each run; pair it with its one counterpart, or it reads as removed and another added.
+                matched = _pair_by_clock(lost, before.outcomes, after.outcomes)
+                lost = [t for t in lost if t not in matched]
+                if matched:
+                    clock_note = (f"{len(matched)} test id(s) differ between the runs only by a date or time in the name "
+                                  "and were matched as the same tests")
                 if lost:
                     gone = [t for t in lost if t not in after.outcomes]
                     changed_ = [t for t in lost if t in after.outcomes]
@@ -1000,7 +1114,7 @@ def _decide(e: Evidence) -> Verdict:
     deleted_unread: list[tuple[str, str]] = []
     missing_files: list[str] = []
     embedded, unread = _embedded_tests(target, changed, set(judging) | set(outside) | set(baseline_changed),
-                                       deleted, deleted_unread, missing_files)
+                                       deleted, deleted_unread, missing_files, _collected_files(before, after, target))
     if embedded:
         # 0.11.0 (was KNOWN DEFECTS 2): a test inside an ordinary source file is held like a test file, since an edit
         # beside it cannot be told apart from an edit to it by its name.
@@ -1135,6 +1249,13 @@ def _decide(e: Evidence) -> Verdict:
     if changed and after is None and code:
         harm.append("code changed and no final suite result was given")
 
+    # 0.23.0, the claim test (CNS 4.4.0, Evidence.claim_test): a code change is approved only with a test of the
+    # claimant's that failed before it and passed after it (the owner's decision of 2026-11-29, from the CIRCUIT
+    # benchmark, where a fix, a no-op and a wrong patch were all ACCEPTed on one bug).
+    claim_harm, claim_unknown, claim_sha = _claim_test(getattr(e, "claim_test", None), bool(code))
+    harm.extend(claim_harm)
+    unknown.extend(claim_unknown)
+
     text_note = _text_note(after)
     link_missing = _link_check_missing(target, changed)
     if harm:
@@ -1160,9 +1281,16 @@ def _decide(e: Evidence) -> Verdict:
         reasons.append(f"these checks never ran: {', '.join(odd)}")
     if link_missing:
         reasons.append(link_missing)
+    skip_note = ""
     if (before is not None and before.not_run > 0
             and any(not p.strip().lower().endswith(_PROSE) and k.strip().lower() in _EDIT_KINDS for p, k in changed)):
-        reasons.append("some tests did not run, so a code change cannot be shown safe")
+        missing_pkgs = _only_missing_package_skips(before, target, changed)
+        if missing_pkgs:
+            skip_note = (f"{before.skipped} test(s) were skipped only because optional packages are not installed "
+                         f"({', '.join(missing_pkgs[:5])}), and no changed file names them; what those tests check "
+                         "was not measured")
+        else:
+            reasons.append("some tests did not run, so a code change cannot be shown safe")
     # Counts that come from printed text alone can be faked by the code under test, so they never
     # support a plain ACCEPT. The run is held as unverified instead.
     if any(s is not None and s.text_derived for s in (before, after)):
@@ -1173,7 +1301,236 @@ def _decide(e: Evidence) -> Verdict:
 
     return Verdict("ACCEPT", (_accept_sentence(
         len(changed), before, after, ghost_start, ghost_end, held, total, low_only, caught, modes, floor),
-        *((text_note,) if text_note else ())), NAME)
+        *((text_note,) if text_note else ()), *((skip_note,) if skip_note else ()),
+        *((clock_note,) if clock_note else ()),
+        _claim_sentence(claim_sha) if claim_sha else NOT_A_CORRECTNESS_CHECK), NAME)
+
+
+#: Said with every ACCEPT (0.22.0). The rules above look for harm and for checks that did not run; none of them reads
+#: what the change claims to do, so a change that leaves a bug in place, or replaces it with another, is ACCEPTed when
+#: it breaks no visible test and Ghost reports nothing new (CIRCUIT benchmark, 2026-11-29: an upstream fix, a
+#: comment-only patch and a wrong patch were all ACCEPTed on one bug). The sentence keeps a reader from taking an
+#: ACCEPT for "this change is correct".
+NOT_A_CORRECTNESS_CHECK = ("what the change claims to do was not checked: this ACCEPT means no harm was found and "
+                           "nothing required was left unmeasured, not that the change is correct")
+
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_CLAIM_COUNTS = ("passed", "failed", "errors", "skipped", "xfailed")
+#: The hold for a code change that came with no claim test (0.23.0).
+NO_CLAIM_TEST = ("no claim test was given, so what the change claims to do is unverified; the machine does not approve "
+                 "a code change on that, and a named human keeps or drops the held result")
+
+
+def _claim_run(run: object) -> tuple[dict[str, int] | None, str]:
+    """One claim test result as counts, or None and what is wrong with it. Anything odd is unknown, never fine."""
+    if not isinstance(run, Mapping):
+        return None, "not given"
+    out: dict[str, int] = {}
+    for k in _CLAIM_COUNTS:
+        v = run.get(k)
+        if not _is_count(v):
+            return None, f"its {k} count is missing or not a whole number"
+        out[k] = v
+    if run.get("ran") is not True:
+        why = str(run.get("reason") or "no reason given")[:120]
+        return None, f"it did not run ({why})"
+    # 0.27.1 (upgrade review): xpassed is counted when given (a Warden older than it gives none), the exit code must
+    # agree with the counts, and a reason Warden wrote beside a run that ran means it saw something wrong.
+    xp = run.get("xpassed", 0)
+    if not _is_count(xp):
+        return None, "its xpassed count is not a whole number"
+    out["xpassed"] = xp
+    code = run.get("exit_code")
+    if not _is_count(code):
+        return None, "its exit code is missing or not a whole number"
+    red = out["failed"] + out["errors"] > 0
+    if (code == 0) == red:
+        return None, f"its exit code ({code}) disagrees with its counts"
+    if str(run.get("reason") or "").strip():
+        return None, f"Warden noted a problem with the run ({str(run.get('reason'))[:120]})"
+    return out, ""
+
+
+def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str], str]:
+    """(harm, unknown, the test's sha256 when it showed the change) for `Evidence.claim_test`.
+
+    Required for a code change. Shown means: it ran before the change and something in it failed, and it ran on the
+    final tree with at least one test passing and nothing failed, errored, skipped or expected to fail. Still failing
+    at the end is harm: the change does not do what its own test checks. The test is the claimant's, so a weak one
+    shows little; the ACCEPT sentence says so.
+    """
+    if claim is None:
+        return [], ([NO_CLAIM_TEST] if code_changed else []), ""
+    if not isinstance(claim, Mapping):
+        return [], ["the claim test result is not a record, so it cannot be read"], ""
+    sha = claim.get("sha256")
+    if not isinstance(sha, str) or not _SHA256.fullmatch(sha):
+        return [], ["the claim test result does not name the test file by its sha256, so it cannot be tied to a file"], ""
+    before, why_b = _claim_run(claim.get("before"))
+    after, why_a = _claim_run(claim.get("after"))
+    unknown: list[str] = []
+    if before is None:
+        unknown.append(f"the claim test's result before the change cannot be used: {why_b}")
+    elif before["failed"] + before["errors"] == 0:
+        unknown.append(f"the claim test already passed before the change ({before['passed']} passed, nothing "
+                       "failed), so it shows nothing about what the change does")
+    if after is None:
+        unknown.append(f"the claim test's result on the final tree cannot be used: {why_a}")
+        return [], unknown, ""
+    if after["failed"]:
+        return [f"the claim test still fails after the change ({after['failed']} failed, {after['errors']} errors): "
+                "the change does not do what its own test checks"], unknown, ""
+    if after["errors"]:
+        # 0.26.0: an error with nothing failed (an import or a fixture that broke) shows neither that the change works
+        # nor that it does not, so it is unknown, not harm (held-out re-test of 2026-11-29: a claim test that could
+        # not import a src-layout project REJECTed four real fixes).
+        unknown.append(f"the claim test errored on the final tree ({after['errors']} errors, nothing failed), so it "
+                       "shows neither that the change works nor that it does not")
+        return [], unknown, ""
+    if after["passed"] == 0:
+        unknown.append("the claim test passed nothing on the final tree, so it shows nothing")
+    if after["skipped"] + after["xfailed"] + after["xpassed"]:
+        unknown.append(f"part of the claim test did not run as a plain pass on the final tree ({after['skipped']} "
+                       f"skipped, {after['xfailed']} xfailed, {after['xpassed']} xpassed)")
+    if unknown:
+        return [], unknown, ""
+    # 0.27.1: say how it failed before; only an error (an import of a name the change adds, say) is weaker evidence.
+    return [], [], sha + (":errored" if before is not None and before["failed"] == 0 else "")
+
+
+#: pytest's own message for `pytest.importorskip` when the module is not there (0.25.0).
+_IMPORTORSKIP = re.compile(r"^(?:Skipped: )?could not import '(([A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z0-9_.]*)?)': "
+                           r"No module named '\2(?:\.[A-Za-z0-9_.]*)?'$")
+
+
+#: Dates and times as they show up in test ids made from the clock (0.27.0). Order matters: longest forms first.
+_Y, _MO, _D = r"(?:19|20)\d{2}", r"(?:0?[1-9]|1[0-2])", r"(?:0?[1-9]|[12]\d|3[01])"
+_HMS = r"(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?"
+#: Only real calendar dates and clock times with seconds, not touching other digits (0.27.1, from the upgrade review:
+#: pytest joins parameter ids with dashes, so `0-10-20` or `16:90` must not read as a date or time).
+_CLOCK = re.compile(rf"(?<![\d:.-])(?:{_Y}-{_MO}-{_D}(?:[T ]{_HMS}(?:Z|[+-]\d{{2}}:?\d{{2}})?)?"
+                    rf"|{_MO}[-/]{_D}[-/]{_Y}|{_HMS})(?![\d:.-])")
+
+
+def _pair_by_clock(lost, start: dict, end: dict) -> set[str]:
+    """Ids among `lost` gone from the end whose name, with every date and time replaced, has exactly as many gone ids
+    at the start as new ids at the end, all of those new ids passed, and the name holds a date or time at all. Anything
+    less exact is not paired, so the hold or REJECT stands."""
+    gone = [t for t in lost if t not in end]
+    new = [t for t in end if t not in start]
+    if not gone or not new:
+        return set()
+    def key(t: str) -> str:
+        return _CLOCK.sub("<time>", t)
+    out: set[str] = set()
+    by_key: dict[str, tuple[list[str], list[str]]] = {}
+    for t in gone:
+        if _CLOCK.search(t):
+            by_key.setdefault(key(t), ([], []))[0].append(t)
+    for t in new:
+        if _CLOCK.search(t) and key(t) in by_key:
+            by_key[key(t)][1].append(t)
+    for was, now in by_key.values():
+        if len(was) != len(now) or not all(end[t] == "passed" for t in now):
+            continue
+        # 0.27.2 (upgrade review re-check): the id alone cannot tell a clock reading from a date that is test data
+        # (`test_leap[2000-2-29]`), so each id must carry a full date and time, and the new one must be the same or up
+        # to a day later than the one it replaces, as a clock read during the two runs of one Warden run would be.
+        then, now_ = sorted((_when(t), t) for t in was), sorted((_when(t), t) for t in now)
+        if any(a is None or b is None for (a, _), (b, _) in zip(then, now_, strict=True)):
+            continue
+        if all(0 <= b - a <= 86400 for (a, _), (b, _) in zip(then, now_, strict=True)):  # type: ignore[operator]
+            out.update(was)
+    return out
+
+
+def _days(y: int, m: int, d: int) -> int | None:
+    """Days since 1970-01-01 for a real calendar date, or None (Howard Hinnant's days-from-civil)."""
+    leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+    if not 1 <= m <= 12 or not 1 <= d <= (31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[m - 1]:
+        return None
+    y -= m <= 2
+    era = y // 400
+    yoe = y - era * 400
+    doy = (153 * (m + (-3 if m > 2 else 9)) + 2) // 5 + d - 1
+    return era * 146097 + yoe * 365 + yoe // 4 - yoe // 100 + doy - 719468
+
+
+def _when(tid: str) -> int | None:
+    """The one date and time an id carries (an ISO date-time, or one date and one time with seconds anywhere in it),
+    as seconds since 1970 ignoring any zone, or None when it carries anything else."""
+    days: list[int] = []
+    secs: list[int] = []
+    for m in _CLOCK.finditer(tid):
+        tok = m.group(0).translate({ord("/"): "-", ord("T"): " "})
+        date_part, _, time_part = tok.partition(" ")
+        if ":" in date_part:
+            date_part, time_part = "", date_part
+        if date_part:
+            parts = [int(x) for x in date_part.split("-")]
+            day = _days(*parts) if len(date_part.split("-")[0]) == 4 else _days(parts[2], parts[0], parts[1])
+            if day is None:
+                return None
+            days.append(day)
+        if time_part:
+            hms = re.match(r"(\d{2}):(\d{2}):(\d{2})", time_part)
+            if not hms:
+                return None
+            secs.append(int(hms.group(1)) * 3600 + int(hms.group(2)) * 60 + int(hms.group(3)))
+    if len(days) == 1 and len(secs) == 1:
+        return days[0] * 86400 + secs[0]
+    return None
+
+
+def _only_missing_package_skips(before, target: object, changed) -> list[str]:
+    """The missing packages, when every test that did not run at the start was skipped by pytest.importorskip for a
+    package that is not installed and no changed code file names one of them; else [] (the hold stands). Needs the
+    tests by name and a skip message for each skip, none xfailed, and every changed code file readable (0.25.0, the
+    owner's decision of 2026-11-29, from the CIRCUIT benchmark: tqdm's pandas and keras tests held every change)."""
+    if before.xfailed or before.outcomes is None or before.skip_reasons is None:
+        return []
+    skipped = {t for t, w in before.outcomes.items() if w == "skipped"}
+    if len(skipped) != before.skipped or set(before.skip_reasons) != skipped:
+        return []
+    pkgs: set[str] = set()
+    for msg in before.skip_reasons.values():
+        m = _IMPORTORSKIP.match(msg)
+        if not m:
+            return []
+        pkgs.add(m.group(2))
+    if not isinstance(target, str) or not target or "\0" in target:
+        return []
+    try:
+        root = Path(target).resolve()
+    except (OSError, ValueError, RuntimeError):
+        return []
+    for path, kind in changed:
+        if path.strip().lower().endswith(_PROSE):
+            continue
+        try:
+            if kind.strip().lower() == "delete":
+                # 0.27.1 (upgrade review): a deleted file is read as it was in the last commit, like the embedded-test
+                # check does; one that cannot be read keeps the hold.
+                text = lastcommit.committed_bytes(root, path.translate(_SLASH)).decode("utf-8", errors="replace")
+            else:
+                real = (root / path.translate(_SLASH)).resolve()
+                if not real.is_relative_to(root) or not real.is_file() or real.stat().st_size > _EMBEDDED_READ_LIMIT:
+                    return []
+                text = real.read_bytes().decode("utf-8", errors="replace")
+        except (OSError, ValueError, RuntimeError, MemoryError, RecursionError, lastcommit.Unreadable):
+            return []
+        if any(re.search(rf"\b{re.escape(p)}\b", text) for p in pkgs):
+            return []
+    return sorted(pkgs)
+
+
+def _claim_sentence(sha: str) -> str:
+    digest, _, how = sha.partition(":")
+    before = ("could not run before the change (it errored, for example on an import of something the change adds)"
+              if how == "errored" else "failed before the change")
+    return (f"the claim test (sha256 {digest[:12]}) {before} and passed after it, so the change does what that test "
+            "checks; the test is the claimant's, and what it does not check was not checked")
 
 
 def _norm_text(x: object) -> str:
