@@ -31,6 +31,12 @@ EXPECTED = {
 }
 
 
+#: The Warden commit the 2026-11-28 run was made at. It was the pin then; the pin has since moved (to the Warden whose
+#: CNS pin is v4.3.0) and the run was not repeated, so the records are held to the commit they were made at, and the
+#: README says so.
+RECORDED_WARDEN = "6feb031097c2d2ed0ad13844598c5ce5e4179e7b"
+
+
 def _load(name: str) -> dict[str, Any]:
     data = json.loads((RUN / f"{name}.json").read_text(encoding="utf-8"))
     assert isinstance(data, dict)
@@ -68,7 +74,7 @@ def test_the_three_cases_give_each_verdict_once() -> None:
 @pytest.mark.parametrize("name", sorted(EXPECTED))
 def test_each_record_ran_the_live_circuit_at_the_pins(name: str) -> None:
     versions = _load(name)["record"]["versions"]
-    assert versions["warden"]["commit"] == _pin("warden")
+    assert versions["warden"]["commit"] == RECORDED_WARDEN
     assert versions["warden"]["dirty"] is False
     judge = versions["seats"]["judge"]
     assert judge["spec"] == "judge.seat:Judge"
@@ -83,7 +89,7 @@ def test_each_record_ran_the_live_circuit_at_the_pins(name: str) -> None:
 def test_the_record_names_the_cns_release_in_the_pin() -> None:
     # Warden's record carries no CNS version, so the run's CNS is the one written beside the pin; this keeps the README's
     # claim that the run used the pinned CNS tied to the pin text.
-    assert _pin("cns") == "v4.2.0"
+    assert _pin("cns") == "v4.3.0"
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))

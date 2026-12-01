@@ -86,8 +86,8 @@ def test_the_readme_and_changelog_use_no_em_dash():
 
 def test_the_readme_gives_the_cns_migration_note_and_the_pin_names_its_commit():
     assert "from `v1.9.0` to `v2.0.0`" in README
-    assert "cns @ git+https://github.com/wking53214/CNS.git@v4.2.0" in PYPROJECT_TEXT
-    assert "# v4.2.0 = 670246fe5006ae15757f90e48350f57b53c56414" in PYPROJECT_TEXT
+    assert "cns @ git+https://github.com/wking53214/CNS.git@v4.3.0" in PYPROJECT_TEXT
+    assert "# v4.3.0 = 3f033c3d4dbefefdc8e1517696466de8cc7932f5" in PYPROJECT_TEXT
     tomllib.loads(PYPROJECT_TEXT)
 
 
