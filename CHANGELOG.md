@@ -32,6 +32,12 @@ history.
 - Documentation only, no code. The README no longer says the pinned CNS is `v2.2.0` (it is `v2.3.0`, as `pyproject.toml` says), and KNOWN DEFECTS gains item 4: look-alike folder names, `text_only: true` beside `exit_code: 0` and a space-padded `unmeasured` entry are ACCEPTed (reproduced 2026-11-11, parked, not fixed). No test was edited.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
+## [0.28.0] - 2026-12-02
+
+### Removed
+
+- The 0.25.0 exception for skips of a missing optional package (the owner's decision of 2026-12-02, from the CIRCUIT benchmark, runs/u3-missing-package-RESULT.md). It lifted the "some tests did not run" hold when every skip was `pytest.importorskip` of an absent package and no changed code file named that package. Naming was the only test of "unrelated": arm K5 had it ACCEPT a change that broke `rectangle`, reachable only through an unchanged module whose tests were the skipped ones. It also applied to none of 14 real projects screened, whose suites skip for other reasons too. Every skip now holds a code change again, as before 0.25.0. `tests/test_missing_package_skips.py`: the test that expected ACCEPT now expects the hold, and the K5 case is added.
+
 ## [0.27.2] - 2026-11-30
 
 ### Fixed
