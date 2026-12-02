@@ -1394,11 +1394,55 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
     unknown.extend(ran)
     survived, reverted = _claim_reverts(claim.get("after"))
     unknown.extend(survived)
+    weak, varied = _claim_mutants(claim.get("after"))
+    unknown.extend(weak)
     if unknown:
         return [], unknown, ""
     # 0.27.1: say how it failed before; only an error (an import of a name the change adds, say) is weaker evidence.
     flags = (":errored" if before is not None and before["failed"] == 0 else "") + ("" if covered else ":nocover")
-    return [], [], sha + flags + ("" if reverted else ":norevert")
+    return [], [], sha + flags + ("" if reverted else ":norevert") + ("" if varied else ":nomutants")
+
+
+#: A3 (0.31.0): the share of decided small wrong variants of the changed lines the claim test must catch, and the
+#: fewest decided variants for the check to count at all. Set before the held-out run and not changed after it.
+MUTANT_KILL_SHARE = 0.7
+MUTANT_MIN_DECIDED = 3
+
+
+def _claim_mutants(after: object) -> tuple[list[str], bool]:
+    """(unknown, known) for `after["mutants"]`, Warden's result of running the claim test on copies of the final tree
+    with one small mechanical change on a changed line the test ran (a comparison flipped, a number shifted, a return
+    value dropped, and so on). A variant is `caught` when the test fails, `survived` when it still passes, `unknown`
+    when that could not be told. Too small a share caught is a hold: the test does not tell the change from small
+    wrong versions of it. Fewer decided variants than the minimum, an absent or unchecked record: not a hold, and the
+    ACCEPT sentence says so. Anything odd in a record that is given is unknown, never fine."""
+    record = after.get("mutants") if isinstance(after, Mapping) else None
+    bad = ["the claim test's record of the run with small wrong variants cannot be read"]
+    if record is None:
+        return [], False
+    if not isinstance(record, Mapping) or not isinstance(record.get("checked"), bool):
+        return bad, False
+    if not record["checked"]:
+        return [], False
+    results = record.get("results")
+    if not isinstance(results, (list, tuple)) or not _is_count(record.get("total")):
+        return bad, False
+    caught, survived = 0, []
+    for r in results:
+        if not (isinstance(r, Mapping) and isinstance(r.get("file"), str) and _is_count(r.get("line"))
+                and isinstance(r.get("what"), str) and r.get("outcome") in ("caught", "survived", "unknown")):
+            return bad, False
+        if r["outcome"] == "caught":
+            caught += 1
+        elif r["outcome"] == "survived":
+            survived.append(f"{r['file'][:80]} line {r['line']} ({r['what'][:40]})")
+    decided = caught + len(survived)
+    if decided < MUTANT_MIN_DECIDED:
+        return [], False
+    if caught / decided < MUTANT_KILL_SHARE:
+        return [(f"the claim test catches only {caught} of {decided} small wrong variants of the changed lines, so it "
+                 "does not tell the change from near misses: " + "; ".join(survived[:3]))], False
+    return [], True
 
 
 def _claim_reverts(after: object) -> tuple[list[str], bool]:
@@ -1554,6 +1598,8 @@ def _claim_sentence(sha: str) -> str:
              else "; it runs every changed part of the code")
     lines += ("; whether it fails with each change undone was not fully checked" if "norevert" in flags
               else "; it fails when any one change is undone")
+    lines += ("; small wrong variants of the changed lines were not fully checked" if "nomutants" in flags
+              else "; it catches most small wrong variants of the changed lines")
     return (f"the claim test (sha256 {digest[:12]}) {before} and passed after it, so the change does what that test "
             f"checks{lines}; the test is the claimant's, and what it does not check was not checked")
 
