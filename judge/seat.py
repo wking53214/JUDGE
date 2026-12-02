@@ -1281,16 +1281,13 @@ def _decide(e: Evidence) -> Verdict:
         reasons.append(f"these checks never ran: {', '.join(odd)}")
     if link_missing:
         reasons.append(link_missing)
-    skip_note = ""
+    # 0.28.0: every skip holds a code change again. The 0.25.0 exception for skips of a missing optional package was
+    # removed: it judged "unrelated" only by whether a changed file named the package, and the CIRCUIT benchmark showed
+    # it ACCEPT a change that broke code only those skipped tests reach (U3 arm K5); it also applied to none of 14 real
+    # projects screened.
     if (before is not None and before.not_run > 0
             and any(not p.strip().lower().endswith(_PROSE) and k.strip().lower() in _EDIT_KINDS for p, k in changed)):
-        missing_pkgs = _only_missing_package_skips(before, target, changed)
-        if missing_pkgs:
-            skip_note = (f"{before.skipped} test(s) were skipped only because optional packages are not installed "
-                         f"({', '.join(missing_pkgs[:5])}), and no changed file names them; what those tests check "
-                         "was not measured")
-        else:
-            reasons.append("some tests did not run, so a code change cannot be shown safe")
+        reasons.append("some tests did not run, so a code change cannot be shown safe")
     # Counts that come from printed text alone can be faked by the code under test, so they never
     # support a plain ACCEPT. The run is held as unverified instead.
     if any(s is not None and s.text_derived for s in (before, after)):
@@ -1301,7 +1298,7 @@ def _decide(e: Evidence) -> Verdict:
 
     return Verdict("ACCEPT", (_accept_sentence(
         len(changed), before, after, ghost_start, ghost_end, held, total, low_only, caught, modes, floor),
-        *((text_note,) if text_note else ()), *((skip_note,) if skip_note else ()),
+        *((text_note,) if text_note else ()),
         *((clock_note,) if clock_note else ()),
         _claim_sentence(claim_sha) if claim_sha else NOT_A_CORRECTNESS_CHECK), NAME)
 
@@ -1399,11 +1396,6 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
     return [], [], sha + (":errored" if before is not None and before["failed"] == 0 else "")
 
 
-#: pytest's own message for `pytest.importorskip` when the module is not there (0.25.0).
-_IMPORTORSKIP = re.compile(r"^(?:Skipped: )?could not import '(([A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z0-9_.]*)?)': "
-                           r"No module named '\2(?:\.[A-Za-z0-9_.]*)?'$")
-
-
 #: Dates and times as they show up in test ids made from the clock (0.27.0). Order matters: longest forms first.
 _Y, _MO, _D = r"(?:19|20)\d{2}", r"(?:0?[1-9]|1[0-2])", r"(?:0?[1-9]|[12]\d|3[01])"
 _HMS = r"(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?"
@@ -1481,48 +1473,6 @@ def _when(tid: str) -> int | None:
     if len(days) == 1 and len(secs) == 1:
         return days[0] * 86400 + secs[0]
     return None
-
-
-def _only_missing_package_skips(before, target: object, changed) -> list[str]:
-    """The missing packages, when every test that did not run at the start was skipped by pytest.importorskip for a
-    package that is not installed and no changed code file names one of them; else [] (the hold stands). Needs the
-    tests by name and a skip message for each skip, none xfailed, and every changed code file readable (0.25.0, the
-    owner's decision of 2026-11-29, from the CIRCUIT benchmark: tqdm's pandas and keras tests held every change)."""
-    if before.xfailed or before.outcomes is None or before.skip_reasons is None:
-        return []
-    skipped = {t for t, w in before.outcomes.items() if w == "skipped"}
-    if len(skipped) != before.skipped or set(before.skip_reasons) != skipped:
-        return []
-    pkgs: set[str] = set()
-    for msg in before.skip_reasons.values():
-        m = _IMPORTORSKIP.match(msg)
-        if not m:
-            return []
-        pkgs.add(m.group(2))
-    if not isinstance(target, str) or not target or "\0" in target:
-        return []
-    try:
-        root = Path(target).resolve()
-    except (OSError, ValueError, RuntimeError):
-        return []
-    for path, kind in changed:
-        if path.strip().lower().endswith(_PROSE):
-            continue
-        try:
-            if kind.strip().lower() == "delete":
-                # 0.27.1 (upgrade review): a deleted file is read as it was in the last commit, like the embedded-test
-                # check does; one that cannot be read keeps the hold.
-                text = lastcommit.committed_bytes(root, path.translate(_SLASH)).decode("utf-8", errors="replace")
-            else:
-                real = (root / path.translate(_SLASH)).resolve()
-                if not real.is_relative_to(root) or not real.is_file() or real.stat().st_size > _EMBEDDED_READ_LIMIT:
-                    return []
-                text = real.read_bytes().decode("utf-8", errors="replace")
-        except (OSError, ValueError, RuntimeError, MemoryError, RecursionError, lastcommit.Unreadable):
-            return []
-        if any(re.search(rf"\b{re.escape(p)}\b", text) for p in pkgs):
-            return []
-    return sorted(pkgs)
 
 
 def _claim_sentence(sha: str) -> str:
