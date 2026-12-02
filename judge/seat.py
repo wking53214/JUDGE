@@ -1390,10 +1390,46 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
     if after["skipped"] + after["xfailed"] + after["xpassed"]:
         unknown.append(f"part of the claim test did not run as a plain pass on the final tree ({after['skipped']} "
                        f"skipped, {after['xfailed']} xfailed, {after['xpassed']} xpassed)")
+    ran, covered = _claim_lines(claim.get("after"))
+    unknown.extend(ran)
     if unknown:
         return [], unknown, ""
     # 0.27.1: say how it failed before; only an error (an import of a name the change adds, say) is weaker evidence.
-    return [], [], sha + (":errored" if before is not None and before["failed"] == 0 else "")
+    flags = (":errored" if before is not None and before["failed"] == 0 else "") + ("" if covered else ":nocover")
+    return [], [], sha + flags
+
+
+def _claim_lines(after: object) -> tuple[list[str], bool]:
+    """(unknown, known) for `after["changed_lines"]`, Warden's count, per hunk of the change, of changed executable
+    lines and of those the claim test ran (0.29.0, A1 of the claim-test hardening). A hunk the claim test never runs is
+    a hold: a test that does not run the changed lines is not about the change. Absent or not checked (an older Warden,
+    a tree too big to snapshot) is not a hold, and the ACCEPT sentence says the lines were not checked. Anything odd
+    in a record that is given is unknown, never fine."""
+    record = after.get("changed_lines") if isinstance(after, Mapping) else None
+    if record is None:
+        return [], False
+    if not isinstance(record, Mapping) or not isinstance(record.get("checked"), bool):
+        return ["the claim test's record of the changed lines it ran cannot be read"], False
+    if not record["checked"]:
+        return [], False
+    files = record.get("files")
+    if not isinstance(files, (list, tuple)):
+        return ["the claim test's record of the changed lines it ran cannot be read"], False
+    missed: list[str] = []
+    for f in files:
+        hunks = f.get("hunks") if isinstance(f, Mapping) else None
+        if not isinstance(hunks, (list, tuple)) or not isinstance(f.get("file"), str):
+            return ["the claim test's record of the changed lines it ran cannot be read"], False
+        for number, h in enumerate(hunks, 1):
+            n, ran = (h.get("executable"), h.get("executed")) if isinstance(h, Mapping) else (None, None)
+            if not (_is_count(n) and _is_count(ran)) or ran > n:
+                return ["the claim test's record of the changed lines it ran cannot be read"], False
+            if n and not ran:
+                missed.append(f"{f['file'][:80]} (change {number}, {n} line{'s' if n != 1 else ''})")
+    if missed:
+        return [("the claim test never runs some of the lines the change touched, so it is not about those lines: "
+                 + "; ".join(missed[:5]))], False
+    return [], True
 
 
 #: Dates and times as they show up in test ids made from the clock (0.27.0). Order matters: longest forms first.
@@ -1476,11 +1512,13 @@ def _when(tid: str) -> int | None:
 
 
 def _claim_sentence(sha: str) -> str:
-    digest, _, how = sha.partition(":")
+    digest, *flags = sha.split(":")
     before = ("could not run before the change (it errored, for example on an import of something the change adds)"
-              if how == "errored" else "failed before the change")
+              if "errored" in flags else "failed before the change")
+    lines = ("; which of the changed lines it runs was not checked" if "nocover" in flags
+             else "; it runs every changed part of the code")
     return (f"the claim test (sha256 {digest[:12]}) {before} and passed after it, so the change does what that test "
-            "checks; the test is the claimant's, and what it does not check was not checked")
+            f"checks{lines}; the test is the claimant's, and what it does not check was not checked")
 
 
 def _norm_text(x: object) -> str:
