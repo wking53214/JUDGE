@@ -32,6 +32,16 @@ history.
 - Documentation only, no code. The README no longer says the pinned CNS is `v2.2.0` (it is `v2.3.0`, as `pyproject.toml` says), and KNOWN DEFECTS gains item 4: look-alike folder names, `text_only: true` beside `exit_code: 0` and a space-padded `unmeasured` entry are ACCEPTed (reproduced 2026-11-11, parked, not fixed). No test was edited.
 - The Warden pin moves from `84cb89bbab94f09b32cb27ffd2c2ca21308d6cb4` to `8704ee7c89e1536c6946132e4544c371cc82a4a2`, the head of Warden's `main` on 2026-11-11 (Warden 0.16.5 at both; in `warden/` only docstrings and help text differ between them, and beside that Warden's own ghost_tools pin, its documents, its tests and its CI file). Reason: the `stack` job in CNS installs the circuit at each repository's head, and pip cannot install two commits of warden together; this repository named the older one. The CI `warden` job checks out the same commit. No version change here, and no test was edited.
 
+## [0.31.0] - 2026-12-02
+
+### Added
+
+Hardening of the claim test (CIRCUIT-benchmark runs/PLAN-claim-test-hardening.md and runs/claim-hardening-PREREGISTRATION.md). A claim test that fails before and passes after is no longer enough by itself; Warden now sends three more facts in `claim_test.after` (inside the existing hashed slot, no new ledger column), and the Judge reads them. All three are read only when given; an older Warden that gives none changes nothing, and the ACCEPT sentence then says what was not checked.
+- A1 (`changed_lines`): a hunk of the change with executable lines that the claim test never runs is a hold.
+- A2 (`hunk_revert`): a hunk whose undoing leaves the claim test passing is a hold (the test does not test that hunk).
+- A3 (`mutants`): fewer than 70 percent (`MUTANT_KILL_SHARE`) of the decided small wrong variants of the changed lines caught is a hold; one decided variant is enough for the check to count (`MUTANT_MIN_DECIDED`, 1: a floor of 3 ignored the signal on one-line fixes in the toy end-to-end run).
+Anything odd in a record that is given is unknown, never fine. New cases in `tests/test_claim_lines_rule.py`; no test edited.
+
 ## [0.28.0] - 2026-12-02
 
 ### Removed
