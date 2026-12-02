@@ -1392,11 +1392,46 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
                        f"skipped, {after['xfailed']} xfailed, {after['xpassed']} xpassed)")
     ran, covered = _claim_lines(claim.get("after"))
     unknown.extend(ran)
+    survived, reverted = _claim_reverts(claim.get("after"))
+    unknown.extend(survived)
     if unknown:
         return [], unknown, ""
     # 0.27.1: say how it failed before; only an error (an import of a name the change adds, say) is weaker evidence.
     flags = (":errored" if before is not None and before["failed"] == 0 else "") + ("" if covered else ":nocover")
-    return [], [], sha + flags
+    return [], [], sha + flags + ("" if reverted else ":norevert")
+
+
+def _claim_reverts(after: object) -> tuple[list[str], bool]:
+    """(unknown, known) for `after["hunk_revert"]`, Warden's result of running the claim test once per hunk with that
+    hunk undone (0.30.0, A2 of the claim-test hardening). `survived` means the test still passed with the hunk undone,
+    so it does not test that hunk: a hold. `caught` is what a test about the change does. `unknown`, hunks past
+    Warden's cap, an absent or unchecked record: not a hold, and the ACCEPT sentence says it was not fully checked.
+    Anything odd in a record that is given is unknown, never fine."""
+    record = after.get("hunk_revert") if isinstance(after, Mapping) else None
+    bad = ["the claim test's record of the run with each change undone cannot be read"]
+    if record is None:
+        return [], False
+    if not isinstance(record, Mapping) or not isinstance(record.get("checked"), bool):
+        return bad, False
+    if not record["checked"]:
+        return [], False
+    results, skipped = record.get("results"), record.get("skipped")
+    if not isinstance(results, (list, tuple)) or not _is_count(skipped):
+        return bad, False
+    survived: list[str] = []
+    complete = skipped == 0
+    for r in results:
+        if not (isinstance(r, Mapping) and isinstance(r.get("file"), str) and _is_count(r.get("hunk"))
+                and r.get("outcome") in ("caught", "survived", "unknown")):
+            return bad, False
+        if r["outcome"] == "survived":
+            survived.append(f"{r['file'][:80]} (change {r['hunk']})")
+        elif r["outcome"] == "unknown":
+            complete = False
+    if survived:
+        return [("the claim test still passes with a change undone, so it does not test that change: "
+                 + "; ".join(survived[:5]))], False
+    return [], complete
 
 
 def _claim_lines(after: object) -> tuple[list[str], bool]:
@@ -1517,6 +1552,8 @@ def _claim_sentence(sha: str) -> str:
               if "errored" in flags else "failed before the change")
     lines = ("; which of the changed lines it runs was not checked" if "nocover" in flags
              else "; it runs every changed part of the code")
+    lines += ("; whether it fails with each change undone was not fully checked" if "norevert" in flags
+              else "; it fails when any one change is undone")
     return (f"the claim test (sha256 {digest[:12]}) {before} and passed after it, so the change does what that test "
             f"checks{lines}; the test is the claimant's, and what it does not check was not checked")
 
