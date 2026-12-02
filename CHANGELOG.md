@@ -41,6 +41,7 @@ Hardening of the claim test (CIRCUIT-benchmark runs/PLAN-claim-test-hardening.md
 - A2 (`hunk_revert`): a hunk whose undoing leaves the claim test passing is a hold (the test does not test that hunk).
 - A3 (`mutants`): fewer than 70 percent (`MUTANT_KILL_SHARE`) of the decided small wrong variants of the changed lines caught is a hold; one decided variant is enough for the check to count (`MUTANT_MIN_DECIDED`, 1: a floor of 3 ignored the signal on one-line fixes in the toy end-to-end run).
 Anything odd in a record that is given is unknown, never fine. New cases in `tests/test_claim_lines_rule.py`; no test edited.
+- Fixes from the independent review (CIRCUIT-benchmark runs/REVIEW-claim-hardening.md): a line record Warden could not read although the claim test passed is a hold (H1); every extra run `unknown` is a hold for A2 and A3, some unknown is not (H3); dropped statements and return values count in the A3 share only when no other kind of variant was decided (M2); the ACCEPT sentence names the real counts, an empty record no longer claims every part ran, and changed files Warden could not read are named (M3). Cases of my own A3 step edited to match: the sentence now gives counts, and variants that were all `unknown` are now a hold.
 
 ## [0.28.0] - 2026-12-02
 
