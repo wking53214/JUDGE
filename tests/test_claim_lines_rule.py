@@ -129,9 +129,13 @@ def test_the_bar_is_exactly_seventy_percent():
     assert _d(claim_test=_with_mut(_mut(*["caught"] * 6, *["survived"] * 4))).decision == "INSUFFICIENT"
 
 
-@pytest.mark.parametrize("rec", [_mut("survived", "survived"), _mut("unknown", "unknown", "unknown", "survived"),
-                                 {"checked": False, "why": "no line record"}])
-def test_too_few_decided_variants_is_not_a_hold_and_says_not_fully_checked(rec):
+def test_a_tiny_change_whose_only_variants_all_survive_is_held():
+    v = _d(claim_test=_with_mut(_mut("survived", "survived")))
+    assert v.decision == "INSUFFICIENT" and any("catches only 0 of 2" in r for r in v.reasons)
+
+
+@pytest.mark.parametrize("rec", [_mut("unknown", "unknown"), _mut(), {"checked": False, "why": "no line record"}])
+def test_no_decided_variants_is_not_a_hold_and_says_not_fully_checked(rec):
     v = _d(claim_test=_with_mut(rec))
     assert v.decision == "ACCEPT" and "small wrong variants of the changed lines were not fully checked" in v.reasons[-1]
 

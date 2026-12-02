@@ -1404,9 +1404,10 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
 
 
 #: A3 (0.31.0): the share of decided small wrong variants of the changed lines the claim test must catch, and the
-#: fewest decided variants for the check to count at all. Set before the held-out run and not changed after it.
+#: fewest decided variants for the check to count at all. Set before the held-out run and not changed after it. The
+#: floor is 1 because a one-line fix has only a few sites (the toy end-to-end run: 2 of 2 survived, a floor of 3 ignored it).
 MUTANT_KILL_SHARE = 0.7
-MUTANT_MIN_DECIDED = 3
+MUTANT_MIN_DECIDED = 1
 
 
 def _claim_mutants(after: object) -> tuple[list[str], bool]:
