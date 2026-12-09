@@ -67,8 +67,8 @@ def test_the_ledger_runs_newest_first():
 
 
 def test_every_ci_job_the_readme_names_is_in_the_workflow():
-    named = set(re.findall(r"`(lint|pytest|warden)` job", README))
-    assert named == {"lint", "pytest", "warden"}, named
+    named = set(re.findall(r"`(lint|pytest|warden|signed)` job", README))
+    assert named == {"lint", "pytest", "warden", "signed"}, named
     for job in named:
         assert re.search(rf"^  {job}:", WORKFLOW, re.M), job
 
