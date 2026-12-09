@@ -2,6 +2,10 @@
 
 The third party that decides. It reads the evidence of a whole run and says ACCEPT, REJECT or INSUFFICIENT. It runs nothing and writes nothing. Besides the evidence, it reads two things from the machine it runs on: the project folder, to follow symbolic links in edited paths, and the project's `.git` folder, to see a deleted code file, or a Rust file before an edit, as it was in the last commit.
 
+**Contents:** [What this is](#what-this-is) | [What it does not own](#what-it-does-not-own) | [Role in the authority matrix](#role-in-the-authority-matrix-and-failure-behavior) | [Architectural story](#architectural-story) | [Key internal concepts](#key-internal-concepts) | [How to install and run](#how-to-install-and-run) | [Lifecycle](#lifecycle--execution-model) | [What works](#what-works) | [What does not work](#what-does-not-work--not-proven) | [Road to 1.0.0](#road-to-100) | [Known defects](#known-defects) | [What broke and how it was fixed](#what-broke-and-how-it-was-fixed) | [Self-hosting](#self-hosting) | [Ceilings code cannot fix](#ceilings-code-cannot-fix)
+
+**Rule order in one line.** Unreadable evidence is checked first (INSUFFICIENT), then any sign of harm (REJECT), then anything unknown (INSUFFICIENT, held for a named person), and ACCEPT only when all of that is clear. The rules are written in full at the top of `judge/seat.py`, in the same order.
+
 ## WHAT THIS IS
 
 One of the five repositories of the circuit (ghost_tools, SWIZZLE, ASSAY, JUDGE and WARDEN), a stack that improves code under human control; DRAFTER, BURNISH and WATCHER_MCU are released from the circuit by owner ruling (2026-10-29). Judge has one job: given the evidence a run produced, decide whether the run is acceptable, and say why. [Warden](https://github.com/wking53214/Warden) runs the loop and is the only one that writes files. When the loop is done, Warden hands Judge the evidence and does what the verdict says. Warden cannot say ACCEPT on its own.
@@ -427,7 +431,7 @@ An older record, in Warden's `docs/REGISTRY.json`, row 5, covers 2026-10-14: the
 
 ## CEILINGS CODE CANNOT FIX
 
-This is a young repository kept by one person. It has no outside users yet and no outside review of its rules. Releases are tagged by the owner, so check the repository's tags and releases for what exists. A passing test suite here shows the code does what its tests say; it does not show the rules are the right ones.
+This is a young repository kept by one person. It has no outside users yet and no outside review of its rules. Releases are tagged by the owner, so check the repository's tags and releases for what exists. On 2026-12-09 the remote held three tags (`v0.5.6`, `v0.6.0`, `v0.10.0`); the current version has none. A passing test suite here shows the code does what its tests say; it does not show the rules are the right ones.
 
 ## Support
 
