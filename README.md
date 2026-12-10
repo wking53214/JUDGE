@@ -118,7 +118,7 @@ file is over 4 MiB, or a pack file is over 256 MiB. `git replace` refs are ignor
 
 - **Unknown is not approved.** A measurement that did not run, or came back in a shape the Judge does not recognize, can never produce ACCEPT.
 - **Harm outranks missing evidence.** If the suite is red, the verdict is REJECT even when other checks are missing.
-- **Read-only.** Judge imports only the standard library, CNS's shared rows (`cns.seat`, `cns.suite`), in the connector, CNS's gate contract (`cns.gate`), and, in `judge/signed.py` only and only when a signature is checked, SIGNET's `signet.registry`, `signet.strict` and `signet.verify` (optional extra `signed`). It imports no Warden code and no other role of the stack. It does not use `ast`, `subprocess` or `os`, and it calls nothing that writes a file. Besides the evidence (from the command line, the evidence file or standard input, and any `--registry` file), it reads the project folder, and for a deleted file the project's `.git` folder, and nothing else. A test holds every module to an allowlist of the imports it may make, so a new import fails until a person adds it on purpose.
+- **Read-only.** Judge imports only the standard library, CNS's shared rows (`cns.seat`, `cns.suite`), in the connector, CNS's gate contract (`cns.gate`), and, in `judge/signed.py` only and only when a signature is checked, SIGNET's `signet.registry`, `signet.strict` and `signet.verify` (optional extra `signed`). It imports no Warden code and no other role of the stack. It does not use `ast`, `subprocess` or `os`, and it calls nothing that writes a file. Besides the evidence (the file named on the command line, or standard input) and any `--registry` file, it reads the project folder, and for a deleted file the project's `.git` folder, and nothing else. A test holds every module to an allowlist of the imports it may make, so a new import fails until a person adds it on purpose.
 - **Reasons are always given.** Every verdict carries at least one sentence.
 
 Judge is a different seat from SWIZZLE on purpose. SWIZZLE reports whether an invariant held. Judge decides what that means for this run. Neither can do the other's job.
@@ -148,7 +148,7 @@ pip install git+https://github.com/wking53214/JUDGE.git
 
 Without Warden (`pip install -e ".[test]"`) the tests that need it are skipped with a stated reason (`pytest -rs`). CI runs both ways, and its `warden` job sets `JUDGE_REQUIRE_WARDEN=1` so a missing Warden is a failure, not a skip. To run what CI's `lint` job runs, use `pip install -e ".[lint]"`, then `ruff check .` and `mypy`.
 
-The paragraphs below are a history of pin moves up to Warden 0.16.6, oldest first, not the current pins: those are in `pyproject.toml`, and `CHANGELOG.md` records every later move.
+The paragraphs below are a history of pin moves up to Warden 0.16.6, oldest first, not the current pins: those are in `pyproject.toml`, and `CHANGELOG.md` records most later moves (`git log -- pyproject.toml` shows them all).
 
 The CNS pin moved from `v1.9.0` to `v2.0.0`. Judge's suite passed against it with no change to a test, and no Judge code was edited for it. The pin is the release tag in the `dependencies` line of `pyproject.toml`, with the commit it peels to in a comment; every repository of the stack spells that pin the same way.
 
