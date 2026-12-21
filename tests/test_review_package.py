@@ -122,7 +122,7 @@ def test_the_guide_has_no_em_dash_no_banned_word_no_pinned_sha_and_no_test_count
 def test_the_readme_points_at_the_guide_and_says_no_review_has_been_made():
     assert "`REVIEW.md`" in README
     flat = " ".join(README.split()).lower()
-    assert "no reviewer has been found" in flat and "no review has been made" in flat
+    assert "a reviewer is named; the review has not been done" in flat and "no review has been made" in flat
     assert "Written 2026-11-28 for Judge" in GUIDE
 
 
