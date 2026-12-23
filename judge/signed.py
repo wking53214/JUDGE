@@ -8,17 +8,27 @@ The signature is SIGNET's envelope (the key id, a colon, 64 bytes of Ed25519 sig
 is made over the purpose's label followed by the canonical bytes of the ``evidence`` object (sorted keys, no spaces,
 ASCII only). The purpose is ``warden-evidence``. The key registry names its label and the keys it trusts.
 
+A package may also say what it was signed for, in a third field, ``binding``:
+
+    {"binding": {"run": "...", "change": "..."}, "evidence": {...}, "signature": "<lowercase hex>"}
+
+The signature is then over the label followed by the canonical bytes of ``{"binding": ..., "evidence": ...}``, so the binding
+cannot be edited, moved to other evidence or taken off. ``run`` and ``change`` are text the signer chose; the caller says which
+run and change it is judging (``Binding``), and both must be the same text.
+
 The check passes only when every one of these holds, and each failure is a reason, never an exception:
 
 * SIGNET is installed (it is an optional extra, ``judge[signed]``; without it nothing signed can be checked);
 * the registry file is signed by the root key the caller pinned, is not older than the version the caller last accepted,
   and lists the purpose;
 * the signature is lowercase hex of the right shape, from a key the registry lists for this purpose and has not revoked;
-* the signature is over exactly the evidence in the package, so any later change to it fails.
+* the signature is over exactly the evidence in the package (and its binding, if it has one), so any later change fails;
+* the binding matches what the caller expects. A caller that names a run and change refuses a package without a binding, and a
+  package with a binding is refused when the caller names none: a binding nobody compares protects nothing.
 
 This module only reads and checks. It never signs, never holds a key, never decides: the Judge's rules run afterwards, on
 evidence that passed. A signature says who made these exact bytes and that they were not changed since. It does not say
-the evidence is true or complete, and it does not tie the evidence to the change being judged (see README, "Signed evidence").
+the evidence is true or complete. Only a binding ties the evidence to a run and a change (see README, "Signed evidence").
 """
 
 from __future__ import annotations
@@ -31,6 +41,7 @@ from pathlib import Path
 PURPOSE = "warden-evidence"
 
 _FIELDS = frozenset({"evidence", "signature"})
+_BOUND_FIELDS = _FIELDS | {"binding"}
 _LOWER_HEX = re.compile(r"(?:[0-9a-f]{2})+")
 
 
@@ -44,15 +55,49 @@ class Trust:
     min_version: int = 1
 
 
+@dataclass(frozen=True)
+class Binding:
+    """The run and the change a package was signed for, or the ones the caller is judging. Both are non-empty text."""
+
+    run: str
+    change: str
+
+    def __post_init__(self) -> None:
+        if not all(type(v) is str and v for v in (self.run, self.change)):
+            raise ValueError("a binding names a run and a change, each as text that is not empty")
+
+
 def is_package(data: object) -> bool:
-    """True when ``data`` has the shape of a signed package: an object with exactly ``evidence`` and ``signature``."""
-    return isinstance(data, dict) and set(data) == _FIELDS
+    """True when ``data`` is an object with exactly ``evidence`` and ``signature``, or those two and ``binding``."""
+    return isinstance(data, dict) and set(data) in (_FIELDS, _BOUND_FIELDS)
 
 
-def open_package(data: object, trust: Trust | None) -> tuple[object | None, str | None]:
-    """``(evidence, None)`` when the package checks out, else ``(None, reason)``. The reason is one plain sentence."""
+def _binding_problem(data: dict, expected: Binding | None) -> str | None:
+    """Why the package's binding does not fit what the caller expects, or None. Says nothing about the signature."""
+    if "binding" not in data:
+        return None if expected is None else "the package does not say which run and change it was signed for, and this run requires it"
+    value = data["binding"]
+    if not isinstance(value, dict) or set(value) != {"run", "change"}:
+        return "the package's binding is not an object with exactly the fields run and change"
+    try:
+        found = Binding(value["run"], value["change"])
+    except ValueError as exc:
+        return f"the package's binding cannot be read: {exc}"
+    if expected is None:
+        return "the package was signed for one run and change, and the caller does not say which run and change it is judging"
+    for name in ("run", "change"):
+        if getattr(found, name) != getattr(expected, name):
+            return f"the package was signed for another {name} than the one being judged"
+    return None
+
+
+def open_package(data: object, trust: Trust | None, expected: Binding | None = None) -> tuple[object | None, str | None]:
+    """``(evidence, None)`` when the package checks out, else ``(None, reason)``. The reason is one plain sentence.
+
+    ``expected`` is the run and change the caller is judging. The binding is compared only after the signature has checked out,
+    so a mismatch reported here is what the signer really wrote."""
     if not is_package(data):
-        return None, "the input is not a signed package (an object with exactly the fields evidence and signature)"
+        return None, "the input is not a signed package (an object with the fields evidence and signature, and optionally binding)"
     assert isinstance(data, dict)
     if trust is None:
         return None, "signed evidence was given but no key registry and pinned root key to check it against"
@@ -86,13 +131,17 @@ def open_package(data: object, trust: Trust | None) -> tuple[object | None, str 
     if entry.status == "revoked":
         return None, f"the key {key_id!r} has been revoked, so what it signed is not trusted"
     try:
-        signed_bytes: bytes = registry.purposes[PURPOSE] + canonical(data["evidence"])
+        content = {"binding": data["binding"], "evidence": data["evidence"]} if "binding" in data else data["evidence"]
+        signed_bytes: bytes = registry.purposes[PURPOSE] + canonical(content)
         valid = verifier(registry, PURPOSE)(signed_bytes, envelope)
     except Exception as exc:  # fail closed
         return None, f"the signature could not be checked ({type(exc).__name__})"
     if not valid:
         return None, (f"the signature by {key_id!r} does not check out against this evidence: it was changed after it was signed, "
                       "or signed over something else")
+    problem = _binding_problem(data, expected)
+    if problem is not None:
+        return None, problem
     return data["evidence"], None
 
 

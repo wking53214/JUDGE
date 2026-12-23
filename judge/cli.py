@@ -3,6 +3,7 @@
     judge --version
     judge decide EVIDENCE.json     # or "-" to read standard input
     judge decide PACKAGE.json --registry REGISTRY.json --root-key HEX [--registry-min-version N] [--require-signed]
+                                   [--expect-run ID --expect-change DIGEST]
 
 ``decide`` reads a JSON object with the fields of ``cns.seat.Evidence`` (the same input
 ``Judge.decide`` takes), prints the decision as JSON on standard output and exits:
@@ -13,7 +14,9 @@
 
 Signed evidence (0.21.0). A package of the form {"evidence": ..., "signature": ...} is checked against a SIGNET key registry before
 any rule runs (see ``judge.signed``); the check needs ``--registry`` and ``--root-key``. ``--require-signed`` refuses evidence that is
-not a signed package. A signed package that does not check out, or that comes with nothing to check it against, is INSUFFICIENT.
+not a signed package. ``--expect-run`` and ``--expect-change`` name the run and change being judged: only a package signed for
+exactly those is judged, so an honest package from an earlier run is refused. A signed package that does not check out, or that
+comes with nothing to check it against, is INSUFFICIENT.
 
 The command fails closed. Any exception while building or judging the evidence yields an
 INSUFFICIENT decision and exit 1; nothing but an explicit ACCEPT from the Judge exits 0.
@@ -133,14 +136,15 @@ def _decide(data: object) -> Verdict:
     return verdict
 
 
-def _decide_input(data: object, trust: signed.Trust | None, require_signed: bool) -> Verdict:
-    """Decide on decoded input. A signed package is checked first; plain evidence is refused only when signatures are required."""
+def _decide_input(data: object, trust: signed.Trust | None, require_signed: bool, expected: signed.Binding | None = None) -> Verdict:
+    """Decide on decoded input. A signed package is checked first; plain evidence is refused only when signatures are required,
+    which naming the expected run and change also does."""
     if signed.is_package(data):
-        evidence, why = signed.open_package(data, trust)
+        evidence, why = signed.open_package(data, trust, expected)
         if why is not None:
             return _not_trusted(why)
         return _decide(evidence)
-    if require_signed:
+    if require_signed or expected is not None:
         return _not_trusted("the evidence is not signed, and this run requires signed evidence")
     return _decide(data)
 
@@ -187,6 +191,8 @@ def _parser() -> argparse.ArgumentParser:
     decide.add_argument("--registry-min-version", metavar="N", type=int, default=1,
                         help="the highest registry version you have accepted before; an older registry is refused (default 1)")
     decide.add_argument("--require-signed", action="store_true", help="refuse evidence that is not a signed package")
+    decide.add_argument("--expect-run", metavar="ID", help="the run being judged; only a package signed for it is judged")
+    decide.add_argument("--expect-change", metavar="DIGEST", help="the change being judged; only a package signed for it is judged")
     return parser
 
 
@@ -228,7 +234,8 @@ def _no_repeated_keys(pairs: list) -> dict:
     return seen
 
 
-def _run_decide(source: str, trust: signed.Trust | None = None, require_signed: bool = False) -> int:
+def _run_decide(source: str, trust: signed.Trust | None = None, require_signed: bool = False,
+                expected: signed.Binding | None = None) -> int:
     try:
         text = _read(source)
     except (OSError, ValueError) as exc:  # ValueError covers UnicodeDecodeError and a stream closed under us
@@ -242,7 +249,7 @@ def _run_decide(source: str, trust: signed.Trust | None = None, require_signed: 
     except (RecursionError, MemoryError) as exc:  # input nested or large enough to exhaust the decoder: not usable JSON
         _say(f"{source!r} cannot be decoded as JSON ({type(exc).__name__}): too deeply nested or too large")
         return EXIT_USAGE
-    verdict = _decide_input(data, trust, require_signed)
+    verdict = _decide_input(data, trust, require_signed, expected)
     failure = _deliver(json.dumps({"decision": str(verdict.decision), "reasons": [str(r) for r in verdict.reasons],
                                    "judge": str(verdict.judge)}, indent=2))
     if failure == _READER_LEFT:
@@ -270,6 +277,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.require_signed and args.registry is None:
         _say("--require-signed needs --registry and --root-key, or no signature could ever be checked")
         return EXIT_USAGE
+    expected: signed.Binding | None = None
+    if (args.expect_run is None) != (args.expect_change is None):
+        _say("--expect-run and --expect-change go together: a package names both the run and the change it was signed for")
+        return EXIT_USAGE
+    if args.expect_run is not None:
+        if args.registry is None:
+            _say("--expect-run and --expect-change need --registry and --root-key, or no signature could ever be checked")
+            return EXIT_USAGE
+        try:
+            expected = signed.Binding(args.expect_run, args.expect_change)
+        except ValueError as exc:
+            _say(f"cannot use --expect-run and --expect-change: {exc}")
+            return EXIT_USAGE
     if args.registry is not None:
         try:
             trust = signed.read_trust(args.registry, args.root_key, args.registry_min_version)
@@ -283,7 +303,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     root.addHandler(handler)
     root.setLevel((logging.WARNING, logging.INFO, logging.DEBUG)[min(args.verbose, 2)])
     try:
-        return _run_decide(args.input, trust, args.require_signed)
+        return _run_decide(args.input, trust, args.require_signed, expected)
     finally:
         root.removeHandler(handler)
         root.setLevel(previous)
