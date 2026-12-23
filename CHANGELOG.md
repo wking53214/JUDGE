@@ -8,6 +8,7 @@ history.
 
 ### Added
 
+- `judge decide` reads a signed package that names the run and change it was signed for (`binding`), with new options `--expect-run` and `--expect-change`, and refuses one made for another run or change, one with no binding when one is expected, and one with a binding when none is expected. The signature covers the binding. This is the Judge's part of phase 2 of ROAD TO 1.0.0 must-have 2 (owner's OK of 2026-12-23); nothing writes a binding yet, and packages without one, plain evidence and every rule behave as before.
 
 - README ROAD TO 1.0.0 must-have 2 records phase 1 as merged (2026-11-28, `a064cc1`); phase 2 (Warden signs) and phase 3 (recorded signed run) remain, each needing the owner's OK first.
 - Owner's ruling of 2026-11-28 recorded in `REVIEW.md` and in README ROAD TO 1.0.0 must-have 1: an outside reviewer is someone who did not write, commit to or direct changes to this repository and is not the maintainer's own assistant. It replaces the assumption the guide made before. Documentation only; no code, rule or test changed.
