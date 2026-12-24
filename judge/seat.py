@@ -1431,7 +1431,7 @@ def _claim_mutants(after: object) -> tuple[list[str], tuple[int, int, int, int] 
     if not isinstance(record, Mapping) or not isinstance(record.get("checked"), bool):
         return _UNREADABLE_MUTANTS, None
     if not record["checked"]:
-        return [], None
+        return (_UNREADABLE_MUTANTS if "results" in record else []), None  # unchecked yet carrying results is odd
     results = record.get("results")
     if not isinstance(results, (list, tuple)) or not _is_count(record.get("total")):
         return _UNREADABLE_MUTANTS, None
@@ -1475,7 +1475,7 @@ def _claim_reverts(after: object) -> tuple[list[str], bool]:
     if not isinstance(record, Mapping) or not isinstance(record.get("checked"), bool):
         return bad, False
     if not record["checked"]:
-        return [], False
+        return (bad if "results" in record else []), False  # unchecked yet carrying results is odd
     results, skipped = record.get("results"), record.get("skipped")
     if not isinstance(results, (list, tuple)) or not _is_count(skipped):
         return bad, False
@@ -1505,8 +1505,8 @@ def _claim_lines(after: object) -> tuple[list[str], bool, int]:
     changed executable lines and of those the claim test ran (A1 of the claim-test hardening). A hunk the claim
     test never runs is a hold: a test that does not run the changed lines is not about the change. A line record that
     Warden could not read although the claim test passed (`unreadable`) is a hold too: the claim test can end its own
-    run. Absent, not checked for another reason (an older Warden, a tree too big to snapshot) or listing no file is not
-    a hold, and the ACCEPT sentence says the lines were not checked. Anything odd in a record that is given is unknown,
+    run. Absent, not checked for another reason (an older Warden, a tree too big to snapshot) or counting no executable
+    line is not a hold, and the ACCEPT sentence says the lines were not checked. Anything odd in a record that is given is unknown,
     never fine."""
     record = after.get("changed_lines") if isinstance(after, Mapping) else None
     bad = ["the claim test's record of the changed lines it ran cannot be read"]
@@ -1515,7 +1515,10 @@ def _claim_lines(after: object) -> tuple[list[str], bool, int]:
     if not isinstance(record, Mapping) or not isinstance(record.get("checked"), bool):
         return bad, False, 0
     if not record["checked"]:
-        if record.get("unreadable") is True:
+        unreadable = record.get("unreadable", False)
+        if not isinstance(unreadable, bool) or "files" in record:  # odd: a flag that is not a flag, or counts beside it
+            return bad, False, 0
+        if unreadable:
             return ["Warden could not read which changed lines the claim test ran although it passed, so the test may "
                     "have ended its own run"], False, 0
         return [], False, 0
@@ -1524,6 +1527,7 @@ def _claim_lines(after: object) -> tuple[list[str], bool, int]:
     if not isinstance(files, (list, tuple)) or not _is_count(skipped):
         return bad, False, 0
     missed: list[str] = []
+    counted = False  # some hunk has an executable line, so "it runs every changed part" says something
     for f in files:
         hunks = f.get("hunks") if isinstance(f, Mapping) else None
         if not isinstance(hunks, (list, tuple)) or not isinstance(f.get("file"), str):
@@ -1532,12 +1536,13 @@ def _claim_lines(after: object) -> tuple[list[str], bool, int]:
             n, ran = (h.get("executable"), h.get("executed")) if isinstance(h, Mapping) else (None, None)
             if not (_is_count(n) and _is_count(ran)) or ran > n:
                 return bad, False, 0
+            counted = counted or n > 0
             if n and not ran:
                 missed.append(f"{f['file'][:80]} (change {number}, {n} line{'s' if n != 1 else ''})")
     if missed:
         return [("the claim test never runs some of the lines the change touched, so it is not about those lines: "
                  + "; ".join(missed[:5]))], False, 0
-    return [], bool(files), skipped
+    return [], counted, skipped
 
 
 #: Dates and times as they show up in test ids made from the clock (0.27.0). Order matters: longest forms first.

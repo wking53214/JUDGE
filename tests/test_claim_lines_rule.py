@@ -256,3 +256,28 @@ def test_f009_more_results_than_the_total_is_a_record_that_cannot_be_read():
     v = _d(claim_test=_with_mut({"checked": True, "total": 0, "results": results}))
     assert v.decision == "INSUFFICIENT" and any("small wrong variants cannot be read" in r for r in v.reasons)
 
+
+@pytest.mark.parametrize("lines", [
+    {"checked": True, "files": [{"file": "a.py", "hunks": []}], "skipped": 0},
+    {"checked": True, "files": [{"file": "a.py", "hunks": [{"executable": 0, "executed": 0}]}], "skipped": 0},
+])
+def test_f009_a_line_record_that_counts_no_executable_line_does_not_claim_every_part_ran(lines):
+    v = _d(claim_test=_with(lines))
+    assert v.decision == "ACCEPT" and "which of the changed lines it runs was not checked" in v.reasons[-1]
+    assert "it runs every changed part" not in v.reasons[-1]
+
+
+@pytest.mark.parametrize("after, said", [
+    ({"changed_lines": {"checked": False, "unreadable": 1, "why": "x"}}, "changed lines it ran cannot be read"),
+    ({"changed_lines": {"checked": False, "unreadable": "true", "why": "x"}}, "changed lines it ran cannot be read"),
+    ({"changed_lines": {"checked": False, "files": [{"file": "a.py", "hunks": [{"executable": 3, "executed": 0}]}]}},
+     "changed lines it ran cannot be read"),
+    ({"hunk_revert": {"checked": False, "results": [{"file": "a.py", "hunk": 1, "outcome": "survived"}], "skipped": 0}},
+     "each change undone cannot be read"),
+    ({"mutants": {"checked": False, "total": 1, "results": [_variant(1, "comparison flipped", "survived")]}},
+     "small wrong variants cannot be read"),
+])
+def test_f009_an_unchecked_record_that_carries_results_or_an_odd_flag_is_a_hold(after, said):
+    v = _d(claim_test=_claim(after=after))
+    assert v.decision == "INSUFFICIENT" and any(said in r for r in v.reasons)
+
