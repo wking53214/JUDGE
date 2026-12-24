@@ -239,3 +239,20 @@ def test_f009_caught_crash_only_variants_are_still_left_out_beside_a_surviving_o
     v = _d(claim_test=_with_mut({"checked": True, "total": 8, "results": results}))
     assert v.decision == "ACCEPT" and "it catches 7 of 8 small wrong variants" in v.reasons[-1]
 
+
+def test_f009_the_sentence_names_the_variants_that_could_not_be_told_or_were_not_run():
+    results = ([_variant(1, "comparison flipped", "caught")]
+               + [_variant(2 + n, "comparison flipped", "unknown") for n in range(50)])
+    v = _d(claim_test=_with_mut({"checked": True, "total": 60, "results": results}))
+    assert v.decision == "ACCEPT"
+    assert ("it catches 1 of 1 small wrong variants of the changed lines (50 more could not be told and 9 more were "
+            "not run)") in v.reasons[-1]
+    v = _d(claim_test=_with_mut({"checked": True, "total": 1, "results": results[:1]}))
+    assert "it catches 1 of 1 small wrong variants of the changed lines; the test is" in v.reasons[-1]
+
+
+def test_f009_more_results_than_the_total_is_a_record_that_cannot_be_read():
+    results = [_variant(1, "comparison flipped", "caught")]
+    v = _d(claim_test=_with_mut({"checked": True, "total": 0, "results": results}))
+    assert v.decision == "INSUFFICIENT" and any("small wrong variants cannot be read" in r for r in v.reasons)
+
