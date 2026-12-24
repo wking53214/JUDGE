@@ -6,6 +6,14 @@ history.
 
 ## [Unreleased]
 
+### Added
+
+Hardening of the claim test (CIRCUIT-benchmark runs/PLAN-claim-test-hardening.md and runs/claim-hardening-PREREGISTRATION.md). A claim test that fails before and passes after is no longer enough by itself; Warden now sends three more facts in `claim_test.after` (inside the existing hashed slot, no new ledger column), and the Judge reads them. All three are read only when given; an older Warden that gives none changes nothing, and the ACCEPT sentence then says what was not checked.
+- A1 (`changed_lines`): a hunk of the change with executable lines that the claim test never runs is a hold.
+- A2 (`hunk_revert`): a hunk whose undoing leaves the claim test passing is a hold (the test does not test that hunk).
+- A3 (`mutants`): fewer than 70 percent (`MUTANT_KILL_SHARE`) of the decided small wrong variants of the changed lines caught is a hold; one decided variant is enough for the check to count (`MUTANT_MIN_DECIDED`, 1: a floor of 3 ignored the signal on one-line fixes in the toy end-to-end run).
+Anything odd in a record that is given is unknown, never fine. New cases in `tests/test_claim_lines_rule.py`; no test edited.
+
 ### Fixed
 
 - The text at the top of `judge/seat.py` still described the 0.25.0 exception for skips of a missing optional package, which 0.28.0 removed. It now says what the code does: any test that did not run before holds a code change. Text only; no rule, verdict or version changed.
