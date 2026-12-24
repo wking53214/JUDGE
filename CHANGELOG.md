@@ -6,6 +6,10 @@ history.
 
 ## [Unreleased]
 
+### Fixed
+
+- The text at the top of `judge/seat.py` still described the 0.25.0 exception for skips of a missing optional package, which 0.28.0 removed. It now says what the code does: any test that did not run before holds a code change. Text only; no rule, verdict or version changed.
+
 ## [0.29.0] - 2026-12-24
 
 Signed evidence. The Judge can refuse, in a live run, evidence that is unsigned, changed after signing, or signed for another run or change. `judge.seat:Judge`, its rules and its verdicts are the same as in 0.28.0.

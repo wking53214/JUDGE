@@ -62,10 +62,9 @@ THE RULES, in order. The first group that fires decides.
       (a missing floor is never read as zero; only a floor of 0 given on purpose
       is allowed, and the reason says so), or ASSAY lists no failure modes at all
     Ghost's baseline report is missing, so suppressed findings are unknown
-    some tests did not run before, and code was changed, unless every one was
-      skipped by pytest.importorskip for a package that is not installed, the
-      skips agree with the tests by name, none was xfailed and no changed code
-      file names one of those packages (since 0.25.0; the ACCEPT then says so)
+    some tests did not run before, and code was changed, whatever the reason they
+      were skipped (0.28.0 removed the exception that 0.25.0 made for a package
+      that is not installed)
     the Warden reports a check that never ran (anything but 'judge')
     the labels in edit_sources (where each listed edit came from) contradict the
       edits: not one per edit, a cycle that applied nothing, an applied cycle with
