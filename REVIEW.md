@@ -36,7 +36,7 @@ The circuit works like this (see `README.md`, "WHAT THIS IS"): some actor propos
 
 These are known and accepted for now. They are listed so you do not spend time on them, but a way to exploit them without the access described is a real finding.
 
-- **The evidence is not signed in the live loop.** Anyone who can write the evidence file can change the verdict. Since 0.21.0 the Judge can check a signed package (`README.md`, "Signed evidence"; `judge/signed.py`), and Warden can produce one when asked (since Warden 1.3.0), but signing is off by default, and the probes below use plain evidence. Signing is must-have 2 of ROAD TO 1.0.0 and is not done.
+- **The evidence is not signed in the live loop unless Warden is asked to have it signed.** Anyone who can write the evidence file can change the verdict. Since 0.21.0 the Judge can check a signed package (`README.md`, "Signed evidence"; `judge/signed.py`), and Warden can produce one when asked (since Warden 1.3.0), but signing is off by default, and the probes below use plain evidence. Signing is must-have 2 of ROAD TO 1.0.0, done on 2026-12-24 by a recorded run (`tests/fixtures/signed_run/`, checked again by `tests/test_signed_run.py`). In a run that does not ask for it, the first sentence is still true.
 - **The Judge trusts Warden to have collected everything.** It cannot tell if something was left out. Signing would prove who wrote the evidence, not that it is complete.
 - **The project folder is read.** The Judge looks at the folder named in `target` on the machine it runs on, to follow symbolic links in edited paths, to read written code files for tests inside them, and (through `judge/lastcommit.py`) to read a deleted file as it stood in the project's last commit. The same evidence can give a different verdict on a different folder.
 - **The CNS release it is pinned to** defines the fields the evidence can carry. The pin is in `pyproject.toml`.
@@ -52,6 +52,7 @@ These are known and accepted for now. They are listed so you do not spend time o
 | The command line and its exit codes | `judge/cli.py`, "From the command line" in `README.md` |
 | The CNS gate connector (maps each verdict to an answer) | `judge/cns_connector.py` |
 | Real evidence to read: the three records of the whole-circuit run (ACCEPT, hold, REJECT) | `tests/fixtures/circuit_run/accept.json`, `tests/fixtures/circuit_run/hold.json`, `tests/fixtures/circuit_run/reject.json` |
+| The same three verdicts with signed evidence, and the attacks on the seal | `tests/fixtures/signed_run/`, `tests/test_signed_run.py` |
 | What is proven, not proven, and open | "WHAT WORKS", "WHAT DOES NOT WORK / NOT PROVEN", "KNOWN DEFECTS" in `README.md` |
 | The owner's rulings that shaped a rule | named, with their dates, in the header of `judge/seat.py` and in `CHANGELOG.md` |
 
