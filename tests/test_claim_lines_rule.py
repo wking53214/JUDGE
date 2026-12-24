@@ -56,3 +56,47 @@ def test_a_record_marked_not_checked_is_not_a_hold_and_says_not_checked():
 def test_a_line_record_that_cannot_be_read_is_unknown_never_fine(bad):
     v = _d(claim_test=_with(bad))
     assert v.decision == "INSUFFICIENT" and any("cannot be read" in r for r in v.reasons)
+
+
+# A2 (0.30.0): the run with each change undone.
+def _rev(*outcomes, skipped=0, checked=True):
+    return {"checked": checked, "skipped": skipped,
+            "results": [{"file": "pkg/mod.py", "hunk": n, "outcome": o} for n, o in enumerate(outcomes, 1)]}
+
+
+def _with_rev(rev):
+    return _claim(after={"hunk_revert": rev})
+
+
+def test_every_change_caught_is_accepted_and_the_sentence_says_so():
+    v = _d(claim_test=_with_rev(_rev("caught", "caught")))
+    assert v.decision == "ACCEPT" and "it fails when any one change is undone" in v.reasons[-1]
+
+
+def test_a_change_that_survives_being_undone_is_held_and_named():
+    v = _d(claim_test=_with_rev(_rev("caught", "survived")))
+    assert v.decision == "INSUFFICIENT"
+    assert any("does not test that change" in r and "pkg/mod.py (change 2)" in r for r in v.reasons)
+
+
+@pytest.mark.parametrize("rev", [_rev("caught", "unknown"), _rev("caught", skipped=3),
+                                 {"checked": False, "why": "files not kept"}])
+def test_an_unfinished_revert_check_is_not_a_hold_and_says_so(rev):
+    v = _d(claim_test=_with_rev(rev))
+    assert v.decision == "ACCEPT" and "with each change undone was not fully checked" in v.reasons[-1]
+
+
+def test_no_revert_record_says_not_fully_checked():
+    v = _d(claim_test=_claim())
+    assert v.decision == "ACCEPT" and "with each change undone was not fully checked" in v.reasons[-1]
+
+
+@pytest.mark.parametrize("bad", ["x", {"checked": "yes"}, {"checked": True, "results": "x", "skipped": 0},
+                                 {"checked": True, "results": [], "skipped": -1},
+                                 {"checked": True, "results": [{"file": "a.py", "hunk": 1, "outcome": "fine"}],
+                                  "skipped": 0},
+                                 {"checked": True, "results": [{"file": 1, "hunk": 1, "outcome": "caught"}],
+                                  "skipped": 0}])
+def test_a_revert_record_that_cannot_be_read_is_unknown_never_fine(bad):
+    v = _d(claim_test=_with_rev(bad))
+    assert v.decision == "INSUFFICIENT" and any("cannot be read" in r for r in v.reasons)
