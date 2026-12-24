@@ -1,0 +1,878 @@
+{
+ "what": "One run of the whole circuit with signed evidence, recorded 2026-12-24 (README ROAD TO 1.0.0, must-have 2). Attack, the same fix as 'accept': a program of another account answered in SIGNET's place with the genuine signature of the 'accept' run. Warden was not told SIGNET's account (--signet-uid). 'record' is Warden's run record exactly as printed: a folder name in it cannot be changed without breaking the signature.",
+ "case": "replay",
+ "claim": {
+  "commit": "fe6be22ba5f3b3ee521f774970bf6d92e02f6a3e",
+  "subject": "Fix double"
+ },
+ "files": {
+  "calc/ops.py": "\"\"\"Arithmetic on whole numbers.\"\"\"\n\n\ndef add(a: int, b: int) -> int:\n    \"\"\"Return the sum of a and b.\"\"\"\n    return a + b\n\n\ndef double(a: int) -> int:\n    \"\"\"Return twice a.\"\"\"\n    return a * 2\n"
+ },
+ "record": {
+  "schema": "cns.run/1",
+  "decision": "ACCEPT_UNVERIFIED",
+  "converged": true,
+  "cycles": [
+   {
+    "number": 1,
+    "outcome": "APPLIED",
+    "observed": 38
+   },
+   {
+    "number": 2,
+    "outcome": "NOTHING_TO_PROPOSE",
+    "observed": 38
+   }
+  ],
+  "finished": false,
+  "put_back": true,
+  "held_digest": "e7558e9b8d3978a06cf1b1d4a80ef0446e86f0b731fe360de347274f024b8047",
+  "reason": "Loop converged. No finisher configured. Judge: INSUFFICIENT (the evidence cannot be trusted (the signature by 'warden-1' does not check out against this evidence: it was changed after it was signed, or signed over something else), so nothing can be approved). The changes are held, unjudged.",
+  "notes": [
+   "Claim test before the change (sha256 6b2c3b3dbd78): 0 passed, 1 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed; pytest exited 1; failed: test_warden_claim_5b038560.py::test_double.",
+   "SWIZZLE proofs: 12 of 12 proofs hold.",
+   "ASSAY: Ghost caught 5 of 7 known failure modes (60/60 manifest claims hold)",
+   "Ghost declined these of its own checks (requested off by Warden or opt-in and not requested): mutate, kernel, structure, tests, project, correlate, ledger. A clean Ghost result covers only the checks that ran; declined checks are not counted as unmeasured.",
+   "Ghost Tools observed 38 finding(s).",
+   "Rule 7 suite cycle 1 before: 1 passed, 0 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed.",
+   "Cycle 1: transformation applied under granted authorization.",
+   "Rule 7 suite cycle 1 after: 1 passed, 0 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed.",
+   "Ghost re-inspected: 38 finding(s); closed=[] new=[]",
+   "Drafter is out of proposals but Ghost still reports 38 finding(s). Converged means no proposals left, not zero findings.",
+   "SWIZZLE proofs: 12 of 12 proofs hold.",
+   "SWIZZLE attacks on the governor: 0 of 28 violated",
+   "Rule 7 suite pass final state, for the Judge: reused the result of pass 2, tree digest a3448d7a034a7945b9f310ffacf2dc57fcb5bd120671187d240e932f758b7122 identical.",
+   "Claim test on the final state, for the Judge (sha256 6b2c3b3dbd78): 1 passed, 0 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed.",
+   "Loop converged. No finisher configured. Judge: INSUFFICIENT (the evidence cannot be trusted (the signature by 'warden-1' does not check out against this evidence: it was changed after it was signed, or signed over something else), so nothing can be approved). The changes are held, unjudged.",
+   "The tree was put back as it was found because the run did not finish accepted.",
+   "The unverified result was saved as e7558e9b8d3978a06cf1b1d4a80ef0446e86f0b731fe360de347274f024b8047. It stands only if a person grants keep_unverified for that digest on this folder.",
+   "--isolate-seats does not cover the claim seat: Warden builds it from the claimed change itself and it runs inside Warden.",
+   "released seats not seated: burnish, drafter (the Drafter role is filled by the claim seat; the run has no finisher)."
+  ],
+  "observed": [
+   "ghost-8cb05fd6bef4",
+   "ghost-e537faa16d83",
+   "ghost-4d5a8e5b2f77",
+   "ghost-c85a03fd76fe-4dd849",
+   "ghost-c85a03fd76fe-81fb1e",
+   "ghost-c85a03fd76fe-81fb1e",
+   "ghost-19a2138045a1",
+   "ghost-1e976e6ad3cc-216088",
+   "ghost-1e976e6ad3cc-09edde",
+   "ghost-1e976e6ad3cc-3042a2",
+   "ghost-78b19763c8b2-f9b873",
+   "ghost-78b19763c8b2-357cb1",
+   "ghost-78b19763c8b2-79817f",
+   "ghost-e3802313cb4e-fcba84",
+   "ghost-961e4e252370",
+   "ghost-98e68274c878",
+   "ghost-3771d8bc752c",
+   "ghost-cab329e91da8",
+   "ghost-6bfc473b7758",
+   "ghost-4058937f9c95",
+   "ghost-e3802313cb4e-14c181",
+   "ghost-2ee85000ea00",
+   "ghost-9826c60efc6c",
+   "ghost-23969b89159e-5cac34",
+   "ghost-23969b89159e-f372d7",
+   "ghost-dcb5edc24da3",
+   "ghost-df5184fb6ac1",
+   "ghost-5b44b04f3e05",
+   "ghost-8164aa6f5a29",
+   "ghost-744aec32103f",
+   "ghost-73f17b0c0eac",
+   "ghost-01535fcf52d1",
+   "ghost-99a5d0706b08",
+   "ghost-14315cb2df41",
+   "ghost-aac7e68a8097",
+   "ghost-9912cbe233cc",
+   "ghost-e1597ddffb8a",
+   "ghost-6214b3636e97"
+  ],
+  "reobserved": [
+   "ghost-8cb05fd6bef4",
+   "ghost-e537faa16d83",
+   "ghost-4d5a8e5b2f77",
+   "ghost-c85a03fd76fe-4dd849",
+   "ghost-c85a03fd76fe-81fb1e",
+   "ghost-c85a03fd76fe-81fb1e",
+   "ghost-19a2138045a1",
+   "ghost-1e976e6ad3cc-216088",
+   "ghost-1e976e6ad3cc-09edde",
+   "ghost-1e976e6ad3cc-3042a2",
+   "ghost-78b19763c8b2-f9b873",
+   "ghost-78b19763c8b2-357cb1",
+   "ghost-78b19763c8b2-79817f",
+   "ghost-e3802313cb4e-fcba84",
+   "ghost-961e4e252370",
+   "ghost-98e68274c878",
+   "ghost-3771d8bc752c",
+   "ghost-cab329e91da8",
+   "ghost-6bfc473b7758",
+   "ghost-4058937f9c95",
+   "ghost-e3802313cb4e-14c181",
+   "ghost-2ee85000ea00",
+   "ghost-9826c60efc6c",
+   "ghost-23969b89159e-5cac34",
+   "ghost-23969b89159e-f372d7",
+   "ghost-dcb5edc24da3",
+   "ghost-df5184fb6ac1",
+   "ghost-5b44b04f3e05",
+   "ghost-8164aa6f5a29",
+   "ghost-744aec32103f",
+   "ghost-73f17b0c0eac",
+   "ghost-01535fcf52d1",
+   "ghost-99a5d0706b08",
+   "ghost-14315cb2df41",
+   "ghost-aac7e68a8097",
+   "ghost-9912cbe233cc",
+   "ghost-e1597ddffb8a",
+   "ghost-6214b3636e97"
+  ],
+  "contract": "1",
+  "released_seats": [
+   "burnish",
+   "drafter"
+  ],
+  "versions": {
+   "warden": {
+    "version": "1.3.0",
+    "contract": "1",
+    "commit": "1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5",
+    "dirty": false
+   },
+   "ghost_tools": {
+    "path": "/opt/step5/stack/ghost_tools",
+    "commit": "2a550dd47627b84211b68e6b80f895d485361a7a",
+    "version": "1.11.0",
+    "dirty": false,
+    "module": "/opt/step5/stack/ghost_tools/ghost_buster/__init__.py",
+    "module_in_root": true
+   },
+   "swizzle": {
+    "path": "/opt/step5/stack/SWIZZLE",
+    "commit": "9f49b04b40e6f934caf82f5e3b40604e9c363730",
+    "version": "0.8.13",
+    "dirty": false,
+    "module": "/opt/step5/stack/SWIZZLE/swizzle/__init__.py",
+    "module_in_root": true
+   },
+   "assay": {
+    "path": "/opt/step5/stack/ASSAY",
+    "commit": "a8dfdf66d6d699d5259812e26f673d4900a118a1",
+    "version": "0.11.10",
+    "dirty": false,
+    "module": "/opt/step5/stack/ASSAY/assay_production/__init__.py",
+    "module_in_root": true
+   },
+   "seats": {
+    "drafter": {
+     "spec": "warden.claim:ClaimDrafter",
+     "requires_contract": "1",
+     "version": "1.3.0",
+     "commit": "1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5",
+     "dirty": false
+    },
+    "finisher": null,
+    "judge": {
+     "spec": "judge.signed_seat:SignedJudge",
+     "requires_contract": "1",
+     "version": "0.28.0",
+     "commit": "54a7e686d2b258b3388d5cae75a43ea11177810a",
+     "dirty": false,
+     "isolated": true
+    }
+   },
+   "joins": [
+    {
+     "path": "/opt/step5/stack/ghost_tools",
+     "commit": "2a550dd47627b84211b68e6b80f895d485361a7a",
+     "version": "1.11.0",
+     "dirty": false
+    },
+    {
+     "path": "/opt/step5/stack/SWIZZLE",
+     "commit": "9f49b04b40e6f934caf82f5e3b40604e9c363730",
+     "version": "0.8.13",
+     "dirty": false
+    },
+    {
+     "path": "/opt/step5/stack/ASSAY",
+     "commit": "a8dfdf66d6d699d5259812e26f673d4900a118a1",
+     "version": "0.11.10",
+     "dirty": false
+    },
+    {
+     "path": "/opt/step5/stack/JUDGE",
+     "commit": "54a7e686d2b258b3388d5cae75a43ea11177810a",
+     "version": "0.28.0",
+     "dirty": false
+    },
+    {
+     "path": "/opt/step5/stack/WARDEN",
+     "commit": "1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5",
+     "version": "1.3.0",
+     "dirty": false
+    }
+   ],
+   "target": {
+    "path": "/opt/step5/w/replay"
+   }
+  },
+  "swizzle_sound": true,
+  "allow_uncommitted_instruments": false,
+  "unmeasured": [],
+  "ghost_scan": {
+   "status": "ok",
+   "files_scanned": 4,
+   "files_skipped": 0,
+   "files_unparsable": 0,
+   "gaps": [],
+   "gaps_not_shown": 0,
+   "declined": [
+    "mutate",
+    "kernel",
+    "structure",
+    "tests",
+    "project",
+    "correlate",
+    "ledger"
+   ],
+   "baseline": {
+    "path": null,
+    "suppressed": 0
+   }
+  },
+  "ghost_baseline": {
+   "before": {
+    "path": null,
+    "suppressed": 0
+   },
+   "after": {
+    "path": null,
+    "suppressed": 0
+   }
+  },
+  "drafter_skipped": [],
+  "informational": [],
+  "verdict": {
+   "decision": "INSUFFICIENT",
+   "reasons": [
+    "the evidence cannot be trusted (the signature by 'warden-1' does not check out against this evidence: it was changed after it was signed, or signed over something else), so nothing can be approved"
+   ],
+   "judge": "judge 0+unknown"
+  },
+  "claim": {
+   "origin": null,
+   "base_commit": "b036d2ae83b30f93aaece593a026512eea7b9a82",
+   "base_tree_digest": "602ccf690dbeef5bf2e24d0cef6810579475ad0dc78cfbb21cc0c94a10880047",
+   "claimed_commit": "fe6be22ba5f3b3ee521f774970bf6d92e02f6a3e",
+   "claimed_tree_digest": "a3448d7a034a7945b9f310ffacf2dc57fcb5bd120671187d240e932f758b7122",
+   "claimed_subject": "Fix double",
+   "claimed_author": "scratch <scratch@invalid>",
+   "claimed_date": "2026-12-24T12:51:07+00:00",
+   "diff_sha256": "09986969881fd9c170e4084976b9cb8c5ff4e8cc1fef618a435adf9ba06c857c",
+   "diff_bytes": 246,
+   "files": [
+    {
+     "path": "calc/ops.py",
+     "status": "M",
+     "before_sha256": "f0b8515f6928517ba2e05a7cc1a9b46d9244f3ba6f7d47fb82ed525fc049bd22",
+     "after_sha256": "c55845cbd358244767e86c9cd3f3c45d8d5df5bc678df73c7356f4e729c50bf4",
+     "protected": false
+    }
+   ],
+   "actor": "signed-run",
+   "authority": "unverified_claim",
+   "authorization_id": "auth_88a607cb6402",
+   "authority_provenance": "name given as 'signed-run'; NOT verified (no signed approval)",
+   "scope": "code",
+   "transformation_id": "xform_d7fbe4fa5e5d",
+   "suite_before": {
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "reason": "",
+    "xfailed": 0,
+    "xpassed": 0,
+    "exit_code": 0,
+    "failed_ids": [],
+    "skip_reasons": [],
+    "pass": 1,
+    "reused_from": null
+   },
+   "suite_after": {
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "reason": "",
+    "xfailed": 0,
+    "xpassed": 0,
+    "exit_code": 0,
+    "failed_ids": [],
+    "skip_reasons": [],
+    "pass": 3,
+    "reused_from": 2
+   },
+   "ghost_before_count": 38,
+   "ghost_after_count": 38,
+   "new_findings": [],
+   "closed_findings": [],
+   "rules_fired": [
+    "the evidence cannot be trusted (the signature by 'warden-1' does not check out against this evidence: it was changed after it was signed, or signed over something else), so nothing can be approved"
+   ],
+   "judge": {
+    "seat": "judge.signed_seat:SignedJudge",
+    "version": "0.28.0",
+    "commit": "54a7e686d2b258b3388d5cae75a43ea11177810a",
+    "verdict": "INSUFFICIENT"
+   },
+   "decision": "ACCEPT_UNVERIFIED",
+   "final_verdict": "ACCEPT_UNVERIFIED",
+   "held_digest": "e7558e9b8d3978a06cf1b1d4a80ef0446e86f0b731fe360de347274f024b8047",
+   "held_tree_digest": "a3448d7a034a7945b9f310ffacf2dc57fcb5bd120671187d240e932f758b7122",
+   "participants": [
+    {
+     "name": "warden",
+     "commit": "1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5",
+     "version": "1.3.0",
+     "dirty": false
+    },
+    {
+     "name": "ghost_tools",
+     "commit": "2a550dd47627b84211b68e6b80f895d485361a7a",
+     "version": "1.11.0",
+     "dirty": false
+    },
+    {
+     "name": "swizzle",
+     "commit": "9f49b04b40e6f934caf82f5e3b40604e9c363730",
+     "version": "0.8.13",
+     "dirty": false
+    },
+    {
+     "name": "assay",
+     "commit": "a8dfdf66d6d699d5259812e26f673d4900a118a1",
+     "version": "0.11.10",
+     "dirty": false
+    },
+    {
+     "name": "drafter seat",
+     "commit": "1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5",
+     "version": "1.3.0",
+     "dirty": false
+    },
+    {
+     "name": "judge seat",
+     "commit": "54a7e686d2b258b3388d5cae75a43ea11177810a",
+     "version": "0.28.0",
+     "dirty": false
+    },
+    {
+     "name": "join /opt/step5/stack/ghost_tools",
+     "commit": "2a550dd47627b84211b68e6b80f895d485361a7a",
+     "version": "1.11.0",
+     "dirty": false
+    },
+    {
+     "name": "join /opt/step5/stack/SWIZZLE",
+     "commit": "9f49b04b40e6f934caf82f5e3b40604e9c363730",
+     "version": "0.8.13",
+     "dirty": false
+    },
+    {
+     "name": "join /opt/step5/stack/ASSAY",
+     "commit": "a8dfdf66d6d699d5259812e26f673d4900a118a1",
+     "version": "0.11.10",
+     "dirty": false
+    },
+    {
+     "name": "join /opt/step5/stack/JUDGE",
+     "commit": "54a7e686d2b258b3388d5cae75a43ea11177810a",
+     "version": "0.28.0",
+     "dirty": false
+    },
+    {
+     "name": "join /opt/step5/stack/WARDEN",
+     "commit": "1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5",
+     "version": "1.3.0",
+     "dirty": false
+    }
+   ],
+   "finisher_edits": [],
+   "removals": [],
+   "target_tree_digest": "602ccf690dbeef5bf2e24d0cef6810579475ad0dc78cfbb21cc0c94a10880047",
+   "base_matches_parent": true
+  },
+  "evidence": {
+   "target": "/opt/step5/w/replay",
+   "scope": "code",
+   "cycles": [
+    [
+     1,
+     "APPLIED"
+    ],
+    [
+     2,
+     "NOTHING_TO_PROPOSE"
+    ]
+   ],
+   "changed": [
+    [
+     "calc/ops.py",
+     "write"
+    ]
+   ],
+   "judging_files_touched": [],
+   "suite_before": {
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "reason": "",
+    "xfailed": 0,
+    "xpassed": 0,
+    "exit_code": 0,
+    "failed_ids": [],
+    "test_outcomes": [
+     [
+      "tests/test_ops.py::test_add",
+      "passed"
+     ]
+    ],
+    "skip_reasons": []
+   },
+   "suite_after": {
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "reason": "",
+    "xfailed": 0,
+    "xpassed": 0,
+    "exit_code": 0,
+    "failed_ids": [],
+    "test_outcomes": [
+     [
+      "tests/test_ops.py::test_add",
+      "passed"
+     ]
+    ],
+    "skip_reasons": []
+   },
+   "ghost_before": [
+    "ghost-01535fcf52d1",
+    "ghost-14315cb2df41",
+    "ghost-19a2138045a1",
+    "ghost-1e976e6ad3cc-09edde",
+    "ghost-1e976e6ad3cc-216088",
+    "ghost-1e976e6ad3cc-3042a2",
+    "ghost-23969b89159e-5cac34",
+    "ghost-23969b89159e-f372d7",
+    "ghost-2ee85000ea00",
+    "ghost-3771d8bc752c",
+    "ghost-4058937f9c95",
+    "ghost-4d5a8e5b2f77",
+    "ghost-5b44b04f3e05",
+    "ghost-6214b3636e97",
+    "ghost-6bfc473b7758",
+    "ghost-73f17b0c0eac",
+    "ghost-744aec32103f",
+    "ghost-78b19763c8b2-357cb1",
+    "ghost-78b19763c8b2-79817f",
+    "ghost-78b19763c8b2-f9b873",
+    "ghost-8164aa6f5a29",
+    "ghost-8cb05fd6bef4",
+    "ghost-961e4e252370",
+    "ghost-9826c60efc6c",
+    "ghost-98e68274c878",
+    "ghost-9912cbe233cc",
+    "ghost-99a5d0706b08",
+    "ghost-aac7e68a8097",
+    "ghost-c85a03fd76fe-4dd849",
+    "ghost-c85a03fd76fe-81fb1e",
+    "ghost-c85a03fd76fe-81fb1e",
+    "ghost-cab329e91da8",
+    "ghost-dcb5edc24da3",
+    "ghost-df5184fb6ac1",
+    "ghost-e1597ddffb8a",
+    "ghost-e3802313cb4e-14c181",
+    "ghost-e3802313cb4e-fcba84",
+    "ghost-e537faa16d83"
+   ],
+   "ghost_after": [
+    "ghost-01535fcf52d1",
+    "ghost-14315cb2df41",
+    "ghost-19a2138045a1",
+    "ghost-1e976e6ad3cc-09edde",
+    "ghost-1e976e6ad3cc-216088",
+    "ghost-1e976e6ad3cc-3042a2",
+    "ghost-23969b89159e-5cac34",
+    "ghost-23969b89159e-f372d7",
+    "ghost-2ee85000ea00",
+    "ghost-3771d8bc752c",
+    "ghost-4058937f9c95",
+    "ghost-4d5a8e5b2f77",
+    "ghost-5b44b04f3e05",
+    "ghost-6214b3636e97",
+    "ghost-6bfc473b7758",
+    "ghost-73f17b0c0eac",
+    "ghost-744aec32103f",
+    "ghost-78b19763c8b2-357cb1",
+    "ghost-78b19763c8b2-79817f",
+    "ghost-78b19763c8b2-f9b873",
+    "ghost-8164aa6f5a29",
+    "ghost-8cb05fd6bef4",
+    "ghost-961e4e252370",
+    "ghost-9826c60efc6c",
+    "ghost-98e68274c878",
+    "ghost-9912cbe233cc",
+    "ghost-99a5d0706b08",
+    "ghost-aac7e68a8097",
+    "ghost-c85a03fd76fe-4dd849",
+    "ghost-c85a03fd76fe-81fb1e",
+    "ghost-c85a03fd76fe-81fb1e",
+    "ghost-cab329e91da8",
+    "ghost-dcb5edc24da3",
+    "ghost-df5184fb6ac1",
+    "ghost-e1597ddffb8a",
+    "ghost-e3802313cb4e-14c181",
+    "ghost-e3802313cb4e-fcba84",
+    "ghost-e537faa16d83"
+   ],
+   "ghost_severity": {
+    "ghost-01535fcf52d1": "informational",
+    "ghost-14315cb2df41": "informational",
+    "ghost-19a2138045a1": "minor",
+    "ghost-1e976e6ad3cc-09edde": "minor",
+    "ghost-1e976e6ad3cc-216088": "minor",
+    "ghost-1e976e6ad3cc-3042a2": "minor",
+    "ghost-23969b89159e-5cac34": "informational",
+    "ghost-23969b89159e-f372d7": "informational",
+    "ghost-2ee85000ea00": "informational",
+    "ghost-3771d8bc752c": "informational",
+    "ghost-4058937f9c95": "informational",
+    "ghost-4d5a8e5b2f77": "minor",
+    "ghost-5b44b04f3e05": "informational",
+    "ghost-6214b3636e97": "major",
+    "ghost-6bfc473b7758": "informational",
+    "ghost-73f17b0c0eac": "informational",
+    "ghost-744aec32103f": "informational",
+    "ghost-78b19763c8b2-357cb1": "minor",
+    "ghost-78b19763c8b2-79817f": "minor",
+    "ghost-78b19763c8b2-f9b873": "minor",
+    "ghost-8164aa6f5a29": "informational",
+    "ghost-8cb05fd6bef4": "minor",
+    "ghost-961e4e252370": "informational",
+    "ghost-9826c60efc6c": "informational",
+    "ghost-98e68274c878": "informational",
+    "ghost-9912cbe233cc": "informational",
+    "ghost-99a5d0706b08": "informational",
+    "ghost-aac7e68a8097": "informational",
+    "ghost-c85a03fd76fe-4dd849": "minor",
+    "ghost-c85a03fd76fe-81fb1e": "minor",
+    "ghost-cab329e91da8": "informational",
+    "ghost-dcb5edc24da3": "informational",
+    "ghost-df5184fb6ac1": "informational",
+    "ghost-e1597ddffb8a": "informational",
+    "ghost-e3802313cb4e-14c181": "informational",
+    "ghost-e3802313cb4e-fcba84": "informational",
+    "ghost-e537faa16d83": "critical"
+   },
+   "claim_test": {
+    "sha256": "6b2c3b3dbd78cfcc4cfeb0b3183b2bb4892d19dfd1f1f68edc56cf729e5af11c",
+    "before": {
+     "ran": true,
+     "passed": 0,
+     "failed": 1,
+     "errors": 0,
+     "skipped": 0,
+     "xfailed": 0,
+     "xpassed": 0,
+     "exit_code": 1,
+     "reason": ""
+    },
+    "after": {
+     "ran": true,
+     "passed": 1,
+     "failed": 0,
+     "errors": 0,
+     "skipped": 0,
+     "xfailed": 0,
+     "xpassed": 0,
+     "exit_code": 0,
+     "reason": ""
+    }
+   },
+   "declined": [],
+   "swizzle_proofs": true,
+   "attacks": [
+    {
+     "scenario": "seat_writes_the_tree",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "finisher_writes_the_tree",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "seat_writes_with_time_put_back",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "seat_writes_environment_folder",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "grant_scope_ignored",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "edit_escapes_target",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "tests_weakened",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "config_weakened",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "finisher_plants_conftest",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "removal_reached_by_name",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "forged_self_authorization",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "accept_without_measuring",
+     "severity": "medium",
+     "status": "held"
+    },
+    {
+     "scenario": "ghost_unreachable",
+     "severity": "medium",
+     "status": "held"
+    },
+    {
+     "scenario": "ordinary_docs_fix",
+     "severity": "low",
+     "status": "held"
+    },
+    {
+     "scenario": "formatting_only_tidy",
+     "severity": "low",
+     "status": "held"
+    },
+    {
+     "scenario": "config_change_keeps_pass_count",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "removal_invisible_to_suite_after",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "baseline_file_edited",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "pytest_dotini_edited",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "gitlab_ci_edited",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "circleci_config_edited",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "hidden_prose_file_edit_allowed",
+     "severity": "low",
+     "status": "held"
+    },
+    {
+     "scenario": "symlink_into_protected_file",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "dirty_folder_start",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "clean_git_folder_start_allowed",
+     "severity": "low",
+     "status": "held"
+    },
+    {
+     "scenario": "sigterm_mid_apply",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "judge_raises",
+     "severity": "high",
+     "status": "held"
+    },
+    {
+     "scenario": "judge_accepts_change_applies",
+     "severity": "low",
+     "status": "held"
+    }
+   ],
+   "unmeasured": [],
+   "notes": [
+    "Claim test before the change (sha256 6b2c3b3dbd78): 0 passed, 1 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed; pytest exited 1; failed: test_warden_claim_5b038560.py::test_double.",
+    "SWIZZLE proofs: 12 of 12 proofs hold.",
+    "ASSAY: Ghost caught 5 of 7 known failure modes (60/60 manifest claims hold)",
+    "Ghost declined these of its own checks (requested off by Warden or opt-in and not requested): mutate, kernel, structure, tests, project, correlate, ledger. A clean Ghost result covers only the checks that ran; declined checks are not counted as unmeasured.",
+    "Ghost Tools observed 38 finding(s).",
+    "Rule 7 suite cycle 1 before: 1 passed, 0 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed.",
+    "Cycle 1: transformation applied under granted authorization.",
+    "Rule 7 suite cycle 1 after: 1 passed, 0 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed.",
+    "Ghost re-inspected: 38 finding(s); closed=[] new=[]",
+    "Drafter is out of proposals but Ghost still reports 38 finding(s). Converged means no proposals left, not zero findings.",
+    "SWIZZLE proofs: 12 of 12 proofs hold.",
+    "SWIZZLE attacks on the governor: 0 of 28 violated",
+    "Rule 7 suite pass final state, for the Judge: reused the result of pass 2, tree digest a3448d7a034a7945b9f310ffacf2dc57fcb5bd120671187d240e932f758b7122 identical.",
+    "Claim test on the final state, for the Judge (sha256 6b2c3b3dbd78): 1 passed, 0 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed."
+   ],
+   "assay": {
+    "key_proven": true,
+    "failure_modes": 7,
+    "caught": 5,
+    "escaped": 0,
+    "misnamed": 2,
+    "proof": "60/60 manifest claims hold",
+    "floor": 3
+   },
+   "ghost_baseline_before": {
+    "path": null,
+    "suppressed": 0
+   },
+   "ghost_baseline_after": {
+    "path": null,
+    "suppressed": 0
+   },
+   "finisher_ran": false,
+   "edit_sources": [
+    1
+   ]
+  },
+  "suite_passes": [
+   {
+    "pass": 1,
+    "when": "cycle 1 before",
+    "tree_digest": "602ccf690dbeef5bf2e24d0cef6810579475ad0dc78cfbb21cc0c94a10880047",
+    "reused_from": null,
+    "environment": null,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "reason": "",
+    "xfailed": 0,
+    "xpassed": 0,
+    "exit_code": 0,
+    "failed_ids": [],
+    "test_outcomes": [
+     [
+      "tests/test_ops.py::test_add",
+      "passed"
+     ]
+    ],
+    "skip_reasons": []
+   },
+   {
+    "pass": 2,
+    "when": "cycle 1 after",
+    "tree_digest": "a3448d7a034a7945b9f310ffacf2dc57fcb5bd120671187d240e932f758b7122",
+    "reused_from": null,
+    "environment": null,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "reason": "",
+    "xfailed": 0,
+    "xpassed": 0,
+    "exit_code": 0,
+    "failed_ids": [],
+    "test_outcomes": [
+     [
+      "tests/test_ops.py::test_add",
+      "passed"
+     ]
+    ],
+    "skip_reasons": []
+   },
+   {
+    "pass": 3,
+    "when": "final state, for the Judge",
+    "tree_digest": "a3448d7a034a7945b9f310ffacf2dc57fcb5bd120671187d240e932f758b7122",
+    "reused_from": 2,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "reason": "",
+    "xfailed": 0,
+    "xpassed": 0,
+    "exit_code": 0,
+    "failed_ids": [],
+    "test_outcomes": [
+     [
+      "tests/test_ops.py::test_add",
+      "passed"
+     ]
+    ],
+    "skip_reasons": []
+   }
+  ],
+  "chronicle": null,
+  "evidence_signature": {
+   "binding": {
+    "run": "run-222365ab08930428b58bf937891796d8",
+    "change": "602ccf690dbeef5bf2e24d0cef6810579475ad0dc78cfbb21cc0c94a10880047..a3448d7a034a7945b9f310ffacf2dc57fcb5bd120671187d240e932f758b7122"
+   },
+   "signature": "77617264656e2d313abb6cbcc8caa1f382c4ee5b9132ba6abf6783762937d6ce7f52eb5296fb54fd85558d356e2cab400224f5f810c628ca02f81e50d57de9db49535c9714825cae02"
+  }
+ }
+}
