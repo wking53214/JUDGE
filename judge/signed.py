@@ -12,9 +12,11 @@ A package may also say what it was signed for, in a third field, ``binding``:
 
     {"binding": {"run": "...", "change": "..."}, "evidence": {...}, "signature": "<lowercase hex>"}
 
-The signature is then over the label followed by the canonical bytes of ``{"binding": ..., "evidence": ...}``, so the binding
-cannot be edited, moved to other evidence or taken off. ``run`` and ``change`` are text the signer chose; the caller says which
-run and change it is judging (``Binding``), and both must be the same text.
+The signature is then over the label followed by the canonical bytes of ``{"binding": ..., "evidence_sha256": "<hex>"}``, where the
+digest is the SHA-256 of the evidence's canonical bytes, so neither part can be edited, moved to the other's place or taken off.
+The digest is signed and not the evidence because SIGNET takes at most 1 MiB in one message, and evidence can be larger.
+``run`` and ``change`` are text the signer chose; the caller says which run and change it is judging (``Binding``), and both must
+be the same text.
 
 The check passes only when every one of these holds, and each failure is a reason, never an exception:
 
@@ -33,6 +35,7 @@ the evidence is true or complete. Only a binding ties the evidence to a run and 
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -131,8 +134,10 @@ def open_package(data: object, trust: Trust | None, expected: Binding | None = N
     if entry.status == "revoked":
         return None, f"the key {key_id!r} has been revoked, so what it signed is not trusted"
     try:
-        content = {"binding": data["binding"], "evidence": data["evidence"]} if "binding" in data else data["evidence"]
-        signed_bytes: bytes = registry.purposes[PURPOSE] + canonical(content)
+        content: bytes = canonical(data["evidence"])
+        if "binding" in data:
+            content = canonical({"binding": data["binding"], "evidence_sha256": hashlib.sha256(content).hexdigest()})
+        signed_bytes: bytes = registry.purposes[PURPOSE] + content
         valid = verifier(registry, PURPOSE)(signed_bytes, envelope)
     except Exception as exc:  # fail closed
         return None, f"the signature could not be checked ({type(exc).__name__})"
