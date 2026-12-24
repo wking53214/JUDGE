@@ -1,4 +1,4 @@
-"""A1 of the claim-test hardening (0.29.0): a claim test that never runs the changed lines is held.
+"""A1 of the claim-test hardening: a claim test that never runs the changed lines is held.
 
 Warden counts, per hunk of the change, the changed executable lines and how many the claim test ran. A hunk with lines
 and none run is a hold; a record that cannot be read is a hold; an absent or unchecked record is not a hold, and the
@@ -58,7 +58,7 @@ def test_a_line_record_that_cannot_be_read_is_unknown_never_fine(bad):
     assert v.decision == "INSUFFICIENT" and any("cannot be read" in r for r in v.reasons)
 
 
-# A2 (0.30.0): the run with each change undone.
+# A2: the run with each change undone.
 def _rev(*outcomes, skipped=0, checked=True):
     return {"checked": checked, "skipped": skipped,
             "results": [{"file": "pkg/mod.py", "hunk": n, "outcome": o} for n, o in enumerate(outcomes, 1)]}
@@ -102,7 +102,7 @@ def test_a_revert_record_that_cannot_be_read_is_unknown_never_fine(bad):
     assert v.decision == "INSUFFICIENT" and any("cannot be read" in r for r in v.reasons)
 
 
-# A3 (0.31.0): small wrong variants of the changed lines.
+# A3: small wrong variants of the changed lines.
 def _mut(*outcomes, checked=True):
     return {"checked": checked, "total": len(outcomes),
             "results": [{"file": "pkg/mod.py", "line": 10 + n, "what": "comparison flipped", "outcome": o}
@@ -156,7 +156,7 @@ def test_a_variant_record_that_cannot_be_read_is_unknown_never_fine(bad):
     assert v.decision == "INSUFFICIENT" and any("cannot be read" in r for r in v.reasons)
 
 
-# Review fixes (CIRCUIT-benchmark runs/REVIEW-claim-hardening.md), Judge 0.31.0.
+# Review fixes (CIRCUIT-benchmark runs/REVIEW-claim-hardening.md).
 def test_h3_every_variant_run_unknown_is_a_hold():
     v = _d(claim_test=_with_mut(_mut("unknown", "unknown", "unknown")))
     assert v.decision == "INSUFFICIENT" and any("came back unknown (3 runs)" in r for r in v.reasons)

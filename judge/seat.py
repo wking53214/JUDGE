@@ -1404,7 +1404,7 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
     return [], [], sha + flags
 
 
-#: A3 (0.31.0): the share of decided small wrong variants of the changed lines the claim test must catch, and the
+#: A3 of the claim-test hardening: the share of decided small wrong variants of the changed lines the claim test must catch, and the
 #: fewest decided variants for the check to count at all. Set before the held-out run and not changed after it. The
 #: floor is 1 because a one-line fix has only a few sites (the toy end-to-end run: 2 of 2 survived, a floor of 3 ignored it).
 MUTANT_KILL_SHARE = 0.7
@@ -1458,7 +1458,7 @@ def _claim_mutants(after: object) -> tuple[list[str], tuple[int, int] | None]:
 
 def _claim_reverts(after: object) -> tuple[list[str], bool]:
     """(unknown, known) for `after["hunk_revert"]`, Warden's result of running the claim test once per hunk with that
-    hunk undone (0.30.0, A2 of the claim-test hardening). `survived` means the test still passed with the hunk undone,
+    hunk undone (A2 of the claim-test hardening). `survived` means the test still passed with the hunk undone,
     so it does not test that hunk: a hold. `caught` is what a test about the change does. Every run `unknown` is a hold
     (a claim test can make its extra runs end that way); some `unknown`, hunks past Warden's cap, no hunks, an absent or
     unchecked record: not a hold, and the ACCEPT sentence says it was not fully checked. Anything odd in a record that
@@ -1497,7 +1497,7 @@ def _claim_reverts(after: object) -> tuple[list[str], bool]:
 
 def _claim_lines(after: object) -> tuple[list[str], bool, int]:
     """(unknown, known, changed files not read) for `after["changed_lines"]`, Warden's count, per hunk of the change, of
-    changed executable lines and of those the claim test ran (0.29.0, A1 of the claim-test hardening). A hunk the claim
+    changed executable lines and of those the claim test ran (A1 of the claim-test hardening). A hunk the claim
     test never runs is a hold: a test that does not run the changed lines is not about the change. A line record that
     Warden could not read although the claim test passed (`unreadable`) is a hold too: the claim test can end its own
     run. Absent, not checked for another reason (an older Warden, a tree too big to snapshot) or listing no file is not
