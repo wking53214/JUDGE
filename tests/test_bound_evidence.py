@@ -5,6 +5,7 @@ package with a binding is judged only for the run and change the caller names, a
 or taken off. They need SIGNET, like tests/test_signed_evidence.py, whose keys and helpers they use.
 """
 
+import hashlib
 import json
 
 import pytest
@@ -26,10 +27,17 @@ def world() -> World:
     return World()
 
 
+def _content(binding: object, evidence: object) -> dict:
+    """What is signed: the binding and the SHA-256 of the evidence's canonical bytes, never the evidence itself."""
+    return {"binding": binding, "evidence_sha256": hashlib.sha256(canonical(evidence)).hexdigest()}
+
+
+def _package(w: World, binding: object, evidence: object) -> dict:
+    return {"binding": binding, "evidence": evidence, "signature": w.sign(_content(binding, evidence))}
+
+
 def _bound(w: World, evidence: object = None, **binding: object) -> dict:
-    evidence = _evidence() if evidence is None else evidence
-    signed_part = {"binding": {"run": RUN, "change": CHANGE, **binding}, "evidence": evidence}
-    return {**signed_part, "signature": w.sign(signed_part)}
+    return _package(w, {"run": RUN, "change": CHANGE, **binding}, _evidence() if evidence is None else evidence)
 
 
 def test_a_package_for_this_run_and_change_is_judged(world, tmp_path, capsys):
@@ -82,7 +90,7 @@ def test_a_binding_taken_off_is_refused_with_or_without_an_expectation(world, tm
 
 def test_the_signed_part_passed_off_as_evidence_is_not_judged(world, tmp_path, capsys):
     package = _bound(world)
-    inner = {"binding": package["binding"], "evidence": package["evidence"]}
+    inner = _content(package["binding"], package["evidence"])
     code, out = _run(tmp_path, capsys, world, {"evidence": inner, "signature": package["signature"]}, "--require-signed")
     assert code == 1 and out["decision"] == "INSUFFICIENT"
 
@@ -107,16 +115,27 @@ def test_a_package_with_a_binding_is_refused_when_the_caller_names_no_run_or_cha
     {"run": 1, "change": CHANGE}, {"run": [RUN], "change": CHANGE},
 ])
 def test_a_malformed_binding_is_refused_even_when_signed(world, tmp_path, capsys, binding):
-    signed_part = {"binding": binding, "evidence": _evidence()}
-    code, out = _run(tmp_path, capsys, world, {**signed_part, "signature": world.sign(signed_part)}, *EXPECT)
+    code, out = _run(tmp_path, capsys, world, _package(world, binding, _evidence()), *EXPECT)
     _refused(code, out, "binding")
 
 
-def test_the_signature_is_over_the_label_and_the_two_parts_together(world):
+def test_the_signature_is_over_the_label_the_binding_and_the_digest_of_the_evidence(world):
     package = _bound(world)
-    data = LABEL + canonical({"binding": package["binding"], "evidence": package["evidence"]})
+    digest = hashlib.sha256(json.dumps(package["evidence"], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    data = (LABEL + b'{"binding":{"change":"' + CHANGE.encode() + b'","run":"' + RUN.encode()
+            + b'"},"evidence_sha256":"' + digest.encode() + b'"}')
     raw = bytes.fromhex(package["signature"])
     world.k["warden1"].public_key().verify(raw[len(b"warden1:"):], data)
+
+
+def test_what_is_signed_stays_small_however_large_the_evidence_is(world, tmp_path, capsys):
+    """SIGNET takes a message of at most 1 MiB, its data written as hex. Evidence that names a few thousand tests is larger."""
+    evidence = _evidence()
+    evidence["notes"] = ["x" * 100] * 20000
+    package = _bound(world, evidence)
+    assert len(canonical(evidence)) > 1 << 20 and len(canonical(_content(package["binding"], evidence))) < 1024
+    code, out = _run(tmp_path, capsys, world, package, *EXPECT)
+    assert code == 0 and out["decision"] == "ACCEPT"
 
 
 @pytest.mark.parametrize("extra", [

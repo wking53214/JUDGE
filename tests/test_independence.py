@@ -30,7 +30,7 @@ ALLOWED: dict[str, frozenset[str]] = {
     "cns_connector": frozenset({"__future__", "dataclasses", "collections.abc", "typing", "cns.gate", "cns.seat"}),
     "lastcommit": frozenset({"__future__", "hashlib", "zlib", "pathlib"}),
     "signed": frozenset({
-        "__future__", "re", "dataclasses", "pathlib", "signet.registry", "signet.strict", "signet.verify",
+        "__future__", "hashlib", "re", "dataclasses", "pathlib", "signet.registry", "signet.strict", "signet.verify",
     }),
     "seat": frozenset({"__future__", "logging", "re", "unicodedata", "collections", "collections.abc", "pathlib", "typing", "cns.seat"}),
 }
