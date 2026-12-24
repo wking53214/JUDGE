@@ -1389,10 +1389,160 @@ def _claim_test(claim: object, code_changed: bool) -> tuple[list[str], list[str]
     if after["skipped"] + after["xfailed"] + after["xpassed"]:
         unknown.append(f"part of the claim test did not run as a plain pass on the final tree ({after['skipped']} "
                        f"skipped, {after['xfailed']} xfailed, {after['xpassed']} xpassed)")
+    ran, covered, skipped = _claim_lines(claim.get("after"))
+    unknown.extend(ran)
+    survived, reverted = _claim_reverts(claim.get("after"))
+    unknown.extend(survived)
+    weak, varied = _claim_mutants(claim.get("after"))
+    unknown.extend(weak)
     if unknown:
         return [], unknown, ""
     # 0.27.1: say how it failed before; only an error (an import of a name the change adds, say) is weaker evidence.
-    return [], [], sha + (":errored" if before is not None and before["failed"] == 0 else "")
+    flags = (":errored" if before is not None and before["failed"] == 0 else "") + ("" if covered else ":nocover")
+    flags += ("" if reverted else ":norevert") + (f":skip={skipped}" if skipped else "")
+    flags += f":mut={'/'.join(map(str, varied))}" if varied else ":nomutants"
+    return [], [], sha + flags
+
+
+#: A3 of the claim-test hardening: the share of decided small wrong variants of the changed lines the claim test must catch, and the
+#: fewest decided variants for the check to count at all. Set before the held-out run and not changed after it. The
+#: floor is 1 because a one-line fix has only a few sites (the toy end-to-end run: 2 of 2 survived, a floor of 3 ignored it).
+MUTANT_KILL_SHARE = 0.7
+MUTANT_MIN_DECIDED = 1
+#: Variants that a crash alone kills (a dropped statement or return value): they count only when no other kind was
+#: decided, so throw-away assignments added beside a wrong change cannot dilute the share (review M2).
+_CRASHABLE = ("statement dropped", "return value dropped")
+_UNREADABLE_MUTANTS = ["the claim test's record of the run with small wrong variants cannot be read"]
+
+
+def _claim_mutants(after: object) -> tuple[list[str], tuple[int, int, int, int] | None]:
+    """(unknown, (caught, decided, runs that came back unknown, variants not run) or None) for `after["mutants"]`,
+    Warden's result of running the claim test on copies
+    of the final tree with one small mechanical change on a changed line the test ran (a comparison flipped, a number
+    shifted, a return value dropped, and so on). A variant is `caught` when a test fails, `survived` when it still
+    passes, `unknown` when that could not be told. Too small a share caught is a hold: the test does not tell the
+    change from small wrong versions of it. Variants that a crash alone kills count as caught only when no other kind
+    was decided; one that survived always counts. Variants that were all `unknown` are a hold (the claim test can make
+    its extra runs end that way); an absent or unchecked record, or none to run, is not a hold and the ACCEPT sentence
+    says so. Anything odd in a record that is given is unknown, never fine."""
+    record = after.get("mutants") if isinstance(after, Mapping) else None
+    if record is None:
+        return [], None
+    if not isinstance(record, Mapping) or not isinstance(record.get("checked"), bool):
+        return _UNREADABLE_MUTANTS, None
+    if not record["checked"]:
+        return (_UNREADABLE_MUTANTS if "results" in record else []), None  # unchecked yet carrying results is odd
+    results = record.get("results")
+    if not isinstance(results, (list, tuple)) or not _is_count(record.get("total")):
+        return _UNREADABLE_MUTANTS, None
+    if len(results) > record["total"]:  # `total` is every variant Warden could make; it runs at most that many
+        return _UNREADABLE_MUTANTS, None
+    for r in results:
+        if not (isinstance(r, Mapping) and isinstance(r.get("file"), str) and _is_count(r.get("line"))
+                and isinstance(r.get("what"), str) and r.get("outcome") in ("caught", "survived", "unknown")):
+            return _UNREADABLE_MUTANTS, None
+    kinds_c = [r["what"] for r in results if r["outcome"] == "caught"]
+    kinds_s = [(r["what"], f"{r['file'][:80]} line {r['line']} ({r['what'][:40]})")
+               for r in results if r["outcome"] == "survived"]
+    if results and not kinds_c and not kinds_s:
+        return ["every run of the claim test on a small wrong variant of the changed lines came back unknown "
+                f"({len(results)} runs), so it shows nothing about them"], None
+    strong_c = [k for k in kinds_c if k not in _CRASHABLE]
+    strong_s = any(k not in _CRASHABLE for k, _ in kinds_s)
+    # A caught variant that a crash alone kills is left out when another kind was decided, so it cannot raise the share.
+    # A variant that survived is never left out, whatever its kind: the claim test missed it.
+    use_c, use_s = (strong_c if strong_c or strong_s else kinds_c), kinds_s
+    decided = len(use_c) + len(use_s)
+    if decided < MUTANT_MIN_DECIDED:
+        return [], None
+    if len(use_c) / decided < MUTANT_KILL_SHARE:
+        return [(f"the claim test catches only {len(use_c)} of {decided} small wrong variants of the changed lines, so "
+                 "it does not tell the change from near misses: " + "; ".join(t for _, t in use_s[:3]))], None
+    return [], (len(use_c), decided, len(results) - len(kinds_c) - len(kinds_s), record["total"] - len(results))
+
+
+def _claim_reverts(after: object) -> tuple[list[str], bool]:
+    """(unknown, known) for `after["hunk_revert"]`, Warden's result of running the claim test once per hunk with that
+    hunk undone (A2 of the claim-test hardening). `survived` means the test still passed with the hunk undone,
+    so it does not test that hunk: a hold. `caught` is what a test about the change does. Every run `unknown` is a hold
+    (a claim test can make its extra runs end that way); some `unknown`, hunks past Warden's cap, no hunks, an absent or
+    unchecked record: not a hold, and the ACCEPT sentence says it was not fully checked. Anything odd in a record that
+    is given is unknown, never fine."""
+    record = after.get("hunk_revert") if isinstance(after, Mapping) else None
+    bad = ["the claim test's record of the run with each change undone cannot be read"]
+    if record is None:
+        return [], False
+    if not isinstance(record, Mapping) or not isinstance(record.get("checked"), bool):
+        return bad, False
+    if not record["checked"]:
+        return (bad if "results" in record else []), False  # unchecked yet carrying results is odd
+    results, skipped = record.get("results"), record.get("skipped")
+    if not isinstance(results, (list, tuple)) or not _is_count(skipped):
+        return bad, False
+    survived: list[str] = []
+    complete = skipped == 0 and bool(results)
+    unknown_runs = 0
+    for r in results:
+        if not (isinstance(r, Mapping) and isinstance(r.get("file"), str) and _is_count(r.get("hunk"))
+                and r.get("outcome") in ("caught", "survived", "unknown")):
+            return bad, False
+        if r["outcome"] == "survived":
+            survived.append(f"{r['file'][:80]} (change {r['hunk']})")
+        elif r["outcome"] == "unknown":
+            complete = False
+            unknown_runs += 1
+    if survived:
+        return [("the claim test still passes with a change undone, so it does not test that change: "
+                 + "; ".join(survived[:5]))], False
+    if results and unknown_runs == len(results):
+        return [f"every run of the claim test with a change undone came back unknown ({unknown_runs} runs), so it "
+                "shows nothing about whether the test is about each change"], False
+    return [], complete
+
+
+def _claim_lines(after: object) -> tuple[list[str], bool, int]:
+    """(unknown, known, changed files not read) for `after["changed_lines"]`, Warden's count, per hunk of the change, of
+    changed executable lines and of those the claim test ran (A1 of the claim-test hardening). A hunk the claim
+    test never runs is a hold: a test that does not run the changed lines is not about the change. A line record that
+    Warden could not read although the claim test passed (`unreadable`) is a hold too: the claim test can end its own
+    run. Absent, not checked for another reason (an older Warden, a tree too big to snapshot) or counting no executable
+    line is not a hold, and the ACCEPT sentence says the lines were not checked. Anything odd in a record that is given is unknown,
+    never fine."""
+    record = after.get("changed_lines") if isinstance(after, Mapping) else None
+    bad = ["the claim test's record of the changed lines it ran cannot be read"]
+    if record is None:
+        return [], False, 0
+    if not isinstance(record, Mapping) or not isinstance(record.get("checked"), bool):
+        return bad, False, 0
+    if not record["checked"]:
+        unreadable = record.get("unreadable", False)
+        if not isinstance(unreadable, bool) or "files" in record:  # odd: a flag that is not a flag, or counts beside it
+            return bad, False, 0
+        if unreadable:
+            return ["Warden could not read which changed lines the claim test ran although it passed, so the test may "
+                    "have ended its own run"], False, 0
+        return [], False, 0
+    files = record.get("files")
+    skipped = record.get("skipped", 0)
+    if not isinstance(files, (list, tuple)) or not _is_count(skipped):
+        return bad, False, 0
+    missed: list[str] = []
+    counted = False  # some hunk has an executable line, so "it runs every changed part" says something
+    for f in files:
+        hunks = f.get("hunks") if isinstance(f, Mapping) else None
+        if not isinstance(hunks, (list, tuple)) or not isinstance(f.get("file"), str):
+            return bad, False, 0
+        for number, h in enumerate(hunks, 1):
+            n, ran = (h.get("executable"), h.get("executed")) if isinstance(h, Mapping) else (None, None)
+            if not (_is_count(n) and _is_count(ran)) or ran > n:
+                return bad, False, 0
+            counted = counted or n > 0
+            if n and not ran:
+                missed.append(f"{f['file'][:80]} (change {number}, {n} line{'s' if n != 1 else ''})")
+    if missed:
+        return [("the claim test never runs some of the lines the change touched, so it is not about those lines: "
+                 + "; ".join(missed[:5]))], False, 0
+    return [], counted, skipped
 
 
 #: Dates and times as they show up in test ids made from the clock (0.27.0). Order matters: longest forms first.
@@ -1475,11 +1625,27 @@ def _when(tid: str) -> int | None:
 
 
 def _claim_sentence(sha: str) -> str:
-    digest, _, how = sha.partition(":")
+    digest, *flags = sha.split(":")
     before = ("could not run before the change (it errored, for example on an import of something the change adds)"
-              if how == "errored" else "failed before the change")
+              if "errored" in flags else "failed before the change")
+    skip = next((f.partition("=")[2] for f in flags if f.startswith("skip=")), "")
+    mut = next((f.partition("=")[2] for f in flags if f.startswith("mut=")), "")
+    lines = ("; which of the changed lines it runs was not checked" if "nocover" in flags
+             else "; it runs every changed part of the code that could be read")
+    lines += (f" ({skip} changed Python file{'s' if skip != '1' else ''} could not be read and {'were' if skip != '1' else 'was'} "
+              "not checked)" if skip else "")
+    lines += ("; whether it fails with each change undone was not fully checked" if "norevert" in flags
+              else "; it fails when any one change is undone")
+    if "nomutants" in flags:
+        lines += "; small wrong variants of the changed lines were not fully checked"
+    else:
+        caught, decided, untold, not_run = mut.split("/")
+        rest = " and ".join(text for n, text in ((untold, f"{untold} more could not be told"),
+                                                 (not_run, f"{not_run} more were not run")) if n != "0")
+        lines += (f"; it catches {caught} of {decided} small wrong variants of the changed lines"
+                  + (f" ({rest})" if rest else ""))
     return (f"the claim test (sha256 {digest[:12]}) {before} and passed after it, so the change does what that test "
-            "checks; the test is the claimant's, and what it does not check was not checked")
+            f"checks{lines}; the test is the claimant's, and what it does not check was not checked")
 
 
 def _norm_text(x: object) -> str:
