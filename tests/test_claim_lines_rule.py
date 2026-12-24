@@ -115,7 +115,7 @@ def _with_mut(rec):
 
 def test_most_variants_caught_is_accepted_and_the_sentence_says_so():
     v = _d(claim_test=_with_mut(_mut("caught", "caught", "caught", "survived")))  # 3 of 4 = 75 percent
-    assert v.decision == "ACCEPT" and "it catches most small wrong variants of the changed lines" in v.reasons[-1]
+    assert v.decision == "ACCEPT" and "it catches 3 of 4 small wrong variants of the changed lines" in v.reasons[-1]
 
 
 def test_too_few_variants_caught_is_held_and_names_survivors():
@@ -134,8 +134,8 @@ def test_a_tiny_change_whose_only_variants_all_survive_is_held():
     assert v.decision == "INSUFFICIENT" and any("catches only 0 of 2" in r for r in v.reasons)
 
 
-@pytest.mark.parametrize("rec", [_mut("unknown", "unknown"), _mut(), {"checked": False, "why": "no line record"}])
-def test_no_decided_variants_is_not_a_hold_and_says_not_fully_checked(rec):
+@pytest.mark.parametrize("rec", [_mut(), {"checked": False, "why": "no line record"}])
+def test_no_variants_to_run_is_not_a_hold_and_says_not_fully_checked(rec):
     v = _d(claim_test=_with_mut(rec))
     assert v.decision == "ACCEPT" and "small wrong variants of the changed lines were not fully checked" in v.reasons[-1]
 
@@ -154,3 +154,50 @@ def test_no_variant_record_says_not_fully_checked():
 def test_a_variant_record_that_cannot_be_read_is_unknown_never_fine(bad):
     v = _d(claim_test=_with_mut(bad))
     assert v.decision == "INSUFFICIENT" and any("cannot be read" in r for r in v.reasons)
+
+
+# Review fixes (CIRCUIT-benchmark runs/REVIEW-claim-hardening.md), Judge 0.31.0.
+def test_h3_every_variant_run_unknown_is_a_hold():
+    v = _d(claim_test=_with_mut(_mut("unknown", "unknown", "unknown")))
+    assert v.decision == "INSUFFICIENT" and any("came back unknown (3 runs)" in r for r in v.reasons)
+
+
+def test_h3_every_undone_change_run_unknown_is_a_hold_but_some_unknown_is_not():
+    all_unknown = _d(claim_test=_with_rev(_rev("unknown", "unknown")))
+    assert all_unknown.decision == "INSUFFICIENT" and any("came back unknown (2 runs)" in r for r in all_unknown.reasons)
+    assert _d(claim_test=_with_rev(_rev("caught", "unknown"))).decision == "ACCEPT"
+
+
+def test_h1_a_line_record_warden_could_not_read_is_a_hold():
+    v = _d(claim_test=_claim(after={"changed_lines": {"checked": False, "unreadable": True, "why": "x"}}))
+    assert v.decision == "INSUFFICIENT" and any("may have ended its own run" in r for r in v.reasons)
+
+
+def test_m2_crash_only_variants_cannot_dilute_the_share():
+    results = ([{"file": "a.py", "line": 1, "what": "comparison flipped", "outcome": "survived"},
+                {"file": "a.py", "line": 1, "what": "number shifted by one", "outcome": "survived"}]
+               + [{"file": "a.py", "line": 2 + n, "what": "statement dropped", "outcome": "caught"} for n in range(7)])
+    v = _d(claim_test=_with_mut({"checked": True, "total": 9, "results": results}))
+    assert v.decision == "INSUFFICIENT" and any("catches only 0 of 2" in r for r in v.reasons)
+
+
+def test_m2_crash_only_variants_count_when_nothing_else_was_decided():
+    results = [{"file": "a.py", "line": n, "what": "statement dropped", "outcome": "caught"} for n in range(1, 4)]
+    v = _d(claim_test=_with_mut({"checked": True, "total": 3, "results": results}))
+    assert v.decision == "ACCEPT" and "it catches 3 of 3 small wrong variants" in v.reasons[-1]
+
+
+def test_m3_an_empty_file_list_does_not_claim_every_part_ran():
+    v = _d(claim_test=_claim(after={"changed_lines": {"checked": True, "files": [], "skipped": 0}}))
+    assert v.decision == "ACCEPT" and "which of the changed lines it runs was not checked" in v.reasons[-1]
+
+
+def test_m3_empty_revert_results_do_not_claim_every_change_was_undone():
+    v = _d(claim_test=_with_rev({"checked": True, "results": [], "skipped": 0}))
+    assert v.decision == "ACCEPT" and "with each change undone was not fully checked" in v.reasons[-1]
+
+
+def test_m3_the_sentence_names_changed_files_that_could_not_be_read():
+    lines = {"checked": True, "skipped": 2, "files": [{"file": "a.py", "hunks": [{"executable": 1, "executed": 1}]}]}
+    v = _d(claim_test=_claim(after={"changed_lines": lines}))
+    assert v.decision == "ACCEPT" and "2 changed Python files could not be read and were not checked" in v.reasons[-1]
