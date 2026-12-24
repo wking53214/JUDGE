@@ -86,6 +86,14 @@ def test_each_run_was_the_live_circuit_with_the_judge_that_insists(name: str) ->
     assert not any(versions[part]["dirty"] for part in ("warden", "ghost_tools", "swizzle", "assay")) and not judge["dirty"]
 
 
+#: Where the recorded sentence about the claim test ends its first part, and what a Judge with the claim-test hardening
+#: adds there when Warden gave no record of the changed lines, of the run with each change undone, or of the variants.
+_CLAIM_SENTENCE = "so the change does what that test checks"
+_NOT_CHECKED = ("; which of the changed lines it runs was not checked"
+                "; whether it fails with each change undone was not fully checked"
+                "; small wrong variants of the changed lines were not fully checked")
+
+
 @pytest.mark.parametrize("name", sorted(JUDGED))
 def test_each_signature_still_checks_and_the_evidence_gets_the_same_verdict(name: str, tmp_path: Path) -> None:
     case, package = _load(name), _package(name)
@@ -97,7 +105,12 @@ def test_each_signature_still_checks_and_the_evidence_gets_the_same_verdict(name
         (tmp_path / path).write_text(text, encoding="utf-8")
     verdict = Judge().decide(evidence_from_data({**package["evidence"], "target": str(tmp_path)}))
     recorded = case["record"]["verdict"]  # its `judge` label is "0+unknown": that Judge ran from a checkout, not an install
-    assert (verdict.decision, list(verdict.reasons)) == (recorded["decision"], recorded["reasons"])
+    # The Judge and the Warden of the recorded run are from before the claim-test hardening (A1 to A3): that Warden sent
+    # none of the three extra facts, and this Judge now says so in its sentence about the claim test. The decision is the
+    # recorded one, and nothing else in the reasons may differ: only the ACCEPT has that sentence.
+    expected = [reason.replace(_CLAIM_SENTENCE, _CLAIM_SENTENCE + _NOT_CHECKED) for reason in recorded["reasons"]]
+    assert (expected != recorded["reasons"]) == (name == "accept")
+    assert (verdict.decision, list(verdict.reasons)) == (recorded["decision"], expected)
 
 
 @pytest.mark.parametrize("name", sorted(JUDGED))

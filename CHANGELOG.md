@@ -12,8 +12,9 @@ Hardening of the claim test (CIRCUIT-benchmark runs/PLAN-claim-test-hardening.md
 - A1 (`changed_lines`): a hunk of the change with executable lines that the claim test never runs is a hold.
 - A2 (`hunk_revert`): a hunk whose undoing leaves the claim test passing is a hold (the test does not test that hunk).
 - A3 (`mutants`): fewer than 70 percent (`MUTANT_KILL_SHARE`) of the decided small wrong variants of the changed lines caught is a hold; one decided variant is enough for the check to count (`MUTANT_MIN_DECIDED`, 1: a floor of 3 ignored the signal on one-line fixes in the toy end-to-end run).
-Anything odd in a record that is given is unknown, never fine. New cases in `tests/test_claim_lines_rule.py`; no test edited.
+Anything odd in a record that is given is unknown, never fine. New cases in `tests/test_claim_lines_rule.py`; no test edited then (one since, last line of this entry).
 - Fixes from the independent review (CIRCUIT-benchmark runs/REVIEW-claim-hardening.md): a line record Warden could not read although the claim test passed is a hold (H1); every extra run `unknown` is a hold for A2 and A3, some unknown is not (H3); dropped statements and return values count in the A3 share only when no other kind of variant was decided (M2); the ACCEPT sentence names the real counts, an empty record no longer claims every part ran, and changed files Warden could not read are named (M3). Cases of my own A3 step edited to match: the sentence now gives counts, and variants that were all `unknown` are now a hold.
+- One existing test edited when this work was brought onto main after 0.29.0: `tests/test_signed_run.py`, `test_each_signature_still_checks_and_the_evidence_gets_the_same_verdict`, compared the Judge's reasons for the recorded signed run word for word. The recorded Warden sent none of the three facts, so the ACCEPT sentence now also says what was not checked; the test expects the recorded reasons with exactly that addition, and the recorded decision unchanged. The recorded run itself is not touched.
 
 ### Fixed
 
