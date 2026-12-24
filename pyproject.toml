@@ -42,7 +42,7 @@ judge = "judge.cli:main"
 # To bump: see "Bumping the Warden pin" in README.md. CI checks out the same commit (.github/workflows/tests.yml);
 # tests/test_warden_pin.py fails if the two disagree.
 warden = [
-    "warden @ git+https://github.com/wking53214/Warden.git@2911c4719c6559ef341c0613d1abdbcda4d88494",  # Warden 1.2.0
+    "warden @ git+https://github.com/wking53214/Warden.git@1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5",  # Warden 1.3.0
 ]
 # Signed evidence (0.21.0): SIGNET's key registry and checker. Optional, so a plain install still needs only CNS; without it a signed
 # package, or --require-signed, is refused with a reason. The pin is a full SIGNET commit; CI's signed job installs this extra.
