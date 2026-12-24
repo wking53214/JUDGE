@@ -6,6 +6,10 @@ history.
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-24
+
+Signed evidence. The Judge can refuse, in a live run, evidence that is unsigned, changed after signing, or signed for another run or change. `judge.seat:Judge`, its rules and its verdicts are the same as in 0.28.0.
+
 ### Added
 
 - `judge decide` reads a signed package that names the run and change it was signed for (`binding`), with new options `--expect-run` and `--expect-change`, and refuses one made for another run or change, one with no binding when one is expected, and one with a binding when none is expected. The signature covers the binding and the SHA-256 of the evidence, not the evidence itself, because SIGNET takes at most 1 MiB in one message. This is the Judge's part of phase 2 of ROAD TO 1.0.0 must-have 2 (owner's OK of 2026-12-23); packages without a binding, plain evidence and every rule behave as before.
