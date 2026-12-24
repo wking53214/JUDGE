@@ -150,11 +150,17 @@ def open_package(data: object, trust: Trust | None, expected: Binding | None = N
     return data["evidence"], None
 
 
-def read_trust(registry_path: str, root_key: str, min_version: int) -> Trust:
-    """Build ``Trust`` from a registry file path. Raises OSError or ValueError for a file or value that cannot be used."""
+def trust_from_text(registry_text: str, root_key: str, min_version: int) -> Trust:
+    """Build ``Trust`` from the registry file's text. Raises ValueError for a value that cannot be used."""
     if not isinstance(root_key, str) or not re.fullmatch(r"[0-9a-f]{64}", root_key):
         raise ValueError("the pinned root key must be 64 lowercase hexadecimal characters")
     if type(min_version) is not int or min_version < 1:
         raise ValueError("the lowest accepted registry version must be a whole number of at least 1")
-    return Trust(Path(registry_path).read_text(encoding="utf-8"), root_key, min_version)
+    return Trust(registry_text, root_key, min_version)
+
+
+def read_trust(registry_path: str, root_key: str, min_version: int) -> Trust:
+    """Build ``Trust`` from a registry file path. Raises OSError or ValueError for a file or value that cannot be used."""
+    trust_from_text("", root_key, min_version)  # a value that cannot be used is reported before the file is read
+    return trust_from_text(Path(registry_path).read_text(encoding="utf-8"), root_key, min_version)
 
