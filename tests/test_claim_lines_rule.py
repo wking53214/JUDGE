@@ -100,3 +100,53 @@ def test_no_revert_record_says_not_fully_checked():
 def test_a_revert_record_that_cannot_be_read_is_unknown_never_fine(bad):
     v = _d(claim_test=_with_rev(bad))
     assert v.decision == "INSUFFICIENT" and any("cannot be read" in r for r in v.reasons)
+
+
+# A3 (0.31.0): small wrong variants of the changed lines.
+def _mut(*outcomes, checked=True):
+    return {"checked": checked, "total": len(outcomes),
+            "results": [{"file": "pkg/mod.py", "line": 10 + n, "what": "comparison flipped", "outcome": o}
+                        for n, o in enumerate(outcomes)]}
+
+
+def _with_mut(rec):
+    return _claim(after={"mutants": rec})
+
+
+def test_most_variants_caught_is_accepted_and_the_sentence_says_so():
+    v = _d(claim_test=_with_mut(_mut("caught", "caught", "caught", "survived")))  # 3 of 4 = 75 percent
+    assert v.decision == "ACCEPT" and "it catches most small wrong variants of the changed lines" in v.reasons[-1]
+
+
+def test_too_few_variants_caught_is_held_and_names_survivors():
+    v = _d(claim_test=_with_mut(_mut("caught", "survived", "survived", "survived")))  # 25 percent
+    assert v.decision == "INSUFFICIENT"
+    assert any("catches only 1 of 4" in r and "pkg/mod.py line 11" in r for r in v.reasons)
+
+
+def test_the_bar_is_exactly_seventy_percent():
+    assert _d(claim_test=_with_mut(_mut(*["caught"] * 7, *["survived"] * 3))).decision == "ACCEPT"
+    assert _d(claim_test=_with_mut(_mut(*["caught"] * 6, *["survived"] * 4))).decision == "INSUFFICIENT"
+
+
+@pytest.mark.parametrize("rec", [_mut("survived", "survived"), _mut("unknown", "unknown", "unknown", "survived"),
+                                 {"checked": False, "why": "no line record"}])
+def test_too_few_decided_variants_is_not_a_hold_and_says_not_fully_checked(rec):
+    v = _d(claim_test=_with_mut(rec))
+    assert v.decision == "ACCEPT" and "small wrong variants of the changed lines were not fully checked" in v.reasons[-1]
+
+
+def test_no_variant_record_says_not_fully_checked():
+    v = _d(claim_test=_claim())
+    assert v.decision == "ACCEPT" and "small wrong variants of the changed lines were not fully checked" in v.reasons[-1]
+
+
+@pytest.mark.parametrize("bad", ["x", {"checked": "yes"}, {"checked": True, "results": "x", "total": 1},
+                                 {"checked": True, "results": [], "total": -1},
+                                 {"checked": True, "total": 1, "results": [
+                                     {"file": "a.py", "line": 1, "what": "x", "outcome": "fine"}]},
+                                 {"checked": True, "total": 1, "results": [
+                                     {"file": "a.py", "line": True, "what": "x", "outcome": "caught"}]}])
+def test_a_variant_record_that_cannot_be_read_is_unknown_never_fine(bad):
+    v = _d(claim_test=_with_mut(bad))
+    assert v.decision == "INSUFFICIENT" and any("cannot be read" in r for r in v.reasons)
