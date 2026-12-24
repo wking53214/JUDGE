@@ -32,6 +32,7 @@ ALLOWED: dict[str, frozenset[str]] = {
     "signed": frozenset({
         "__future__", "hashlib", "re", "dataclasses", "pathlib", "signet.registry", "signet.strict", "signet.verify",
     }),
+    "signed_seat": frozenset({"__future__", "logging", "cns.seat"}),
     "seat": frozenset({"__future__", "logging", "re", "unicodedata", "collections", "collections.abc", "pathlib", "typing", "cns.seat"}),
 }
 CNS_MODULES = {"cns.seat", "cns.suite", "cns.gate"}
