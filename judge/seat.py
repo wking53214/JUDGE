@@ -1420,10 +1420,10 @@ def _claim_mutants(after: object) -> tuple[list[str], tuple[int, int] | None]:
     of the final tree with one small mechanical change on a changed line the test ran (a comparison flipped, a number
     shifted, a return value dropped, and so on). A variant is `caught` when a test fails, `survived` when it still
     passes, `unknown` when that could not be told. Too small a share caught is a hold: the test does not tell the
-    change from small wrong versions of it. Variants that a crash alone kills count only when no other kind was
-    decided. Variants that were all `unknown` are a hold (the claim test can make its extra runs end that way); an
-    absent or unchecked record, or none to run, is not a hold and the ACCEPT sentence says so. Anything odd in a record
-    that is given is unknown, never fine."""
+    change from small wrong versions of it. Variants that a crash alone kills count as caught only when no other kind
+    was decided; one that survived always counts. Variants that were all `unknown` are a hold (the claim test can make
+    its extra runs end that way); an absent or unchecked record, or none to run, is not a hold and the ACCEPT sentence
+    says so. Anything odd in a record that is given is unknown, never fine."""
     record = after.get("mutants") if isinstance(after, Mapping) else None
     if record is None:
         return [], None
@@ -1445,8 +1445,10 @@ def _claim_mutants(after: object) -> tuple[list[str], tuple[int, int] | None]:
         return ["every run of the claim test on a small wrong variant of the changed lines came back unknown "
                 f"({len(results)} runs), so it shows nothing about them"], None
     strong_c = [k for k in kinds_c if k not in _CRASHABLE]
-    strong_s = [(k, t) for k, t in kinds_s if k not in _CRASHABLE]
-    use_c, use_s = (strong_c, strong_s) if strong_c or strong_s else (kinds_c, kinds_s)
+    strong_s = any(k not in _CRASHABLE for k, _ in kinds_s)
+    # A caught variant that a crash alone kills is left out when another kind was decided, so it cannot raise the share.
+    # A variant that survived is never left out, whatever its kind: the claim test missed it.
+    use_c, use_s = (strong_c if strong_c or strong_s else kinds_c), kinds_s
     decided = len(use_c) + len(use_s)
     if decided < MUTANT_MIN_DECIDED:
         return [], None

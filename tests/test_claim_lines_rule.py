@@ -201,3 +201,41 @@ def test_m3_the_sentence_names_changed_files_that_could_not_be_read():
     lines = {"checked": True, "skipped": 2, "files": [{"file": "a.py", "hunks": [{"executable": 1, "executed": 1}]}]}
     v = _d(claim_test=_claim(after={"changed_lines": lines}))
     assert v.decision == "ACCEPT" and "2 changed Python files could not be read and were not checked" in v.reasons[-1]
+
+
+# Fixes from the second review, made when this work was brought onto main (finding F-009, 2026-12-24).
+
+
+def _variant(n, what, outcome):
+    return {"file": "a.py", "line": n, "what": what, "outcome": outcome}
+
+
+def test_f009_a_surviving_crash_only_variant_always_counts():
+    # One caught comparison beside nine dropped statements the claim test missed is 1 of 10, not 1 of 1.
+    results = ([_variant(1, "comparison flipped", "caught")]
+               + [_variant(2 + n, "statement dropped", "survived") for n in range(9)])
+    v = _d(claim_test=_with_mut({"checked": True, "total": 10, "results": results}))
+    assert v.decision == "INSUFFICIENT" and any("catches only 1 of 10" in r for r in v.reasons)
+
+
+def test_f009_a_surviving_return_value_variant_counts_beside_strong_survivors_too():
+    results = ([_variant(n, "comparison flipped", "caught") for n in range(1, 8)]
+               + [_variant(8, "number shifted by one", "survived"), _variant(9, "return value dropped", "survived"),
+                  _variant(10, "return value dropped", "survived"), _variant(11, "statement dropped", "survived")])
+    v = _d(claim_test=_with_mut({"checked": True, "total": 11, "results": results}))
+    assert v.decision == "INSUFFICIENT" and any("catches only 7 of 11" in r for r in v.reasons)
+
+
+def test_f009_caught_crash_only_variants_are_still_left_out_beside_a_surviving_one():
+    # Seven caught dropped statements do not lift a test that caught nothing else and missed one dropped statement...
+    results = ([_variant(1, "comparison flipped", "survived")]
+               + [_variant(2 + n, "statement dropped", "caught") for n in range(7)]
+               + [_variant(9, "statement dropped", "survived")])
+    v = _d(claim_test=_with_mut({"checked": True, "total": 9, "results": results}))
+    assert v.decision == "INSUFFICIENT" and any("catches only 0 of 2" in r for r in v.reasons)
+    # ...and one survivor among strong catches is counted, and the share can still pass.
+    results = ([_variant(n, "comparison flipped", "caught") for n in range(1, 8)]
+               + [_variant(8, "statement dropped", "survived")])
+    v = _d(claim_test=_with_mut({"checked": True, "total": 8, "results": results}))
+    assert v.decision == "ACCEPT" and "it catches 7 of 8 small wrong variants" in v.reasons[-1]
+
