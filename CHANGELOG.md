@@ -6,6 +6,10 @@ history.
 
 ## [Unreleased]
 
+### Removed
+
+- The claim-test hardening merged in #84 on 2026-12-24 (holds read from `changed_lines`, `hunk_revert` and `mutants`), before any release carried it. The owner decided on 2026-12-10 not to ship it, because it missed its pre-registered bar (CIRCUIT-benchmark, `runs/claim-hardening-RESULT.md` and Addendum 9 of `runs/claim-hardening-PREREGISTRATION.md`), and confirmed that on 2026-12-29. The rules are those of 0.29.0 again. README KNOWN DEFECTS 3 says so.
+
 ### Fixed
 
 - The text at the top of `judge/seat.py` still described the 0.25.0 exception for skips of a missing optional package, which 0.28.0 removed. It now says what the code does: any test that did not run before holds a code change. Text only; no rule, verdict or version changed.
