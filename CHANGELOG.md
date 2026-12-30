@@ -8,6 +8,7 @@ history.
 
 ### Changed
 
+- The CNS pin moves from `v4.5.1` to `v5.0.0` (`728eda653956865dd3032104d355780191fae8de`, a lightweight tag; the breaking changes are in `cns_composition`, and the `cns` package is the same in both but for its version string) and the Warden pin from `1a2bd3bc3646b987da368d8a4f03d2fc0716d1e5` to `b5f2b99f9e6cdc471cb4582964f5ea1dc63bbabf`, the Warden commit that moves its own CNS pin to `v5.0.0` (Warden 1.4.1, after its tag `v1.4.1`; Warden's code is that of 1.3.0 but for the version string). The two move together because pip refuses two different `cns` pins in one install. No rule or verdict changed.
 - Documentation only: the claim-test limit (README KNOWN DEFECTS 3) joins the limits 1.0.0 accepts, by the owner's decision of 2026-12-30. Until then README said the decision was open.
 - Documentation only: `REVIEW.md`, the outside reviewer's guide, is brought up to date from Judge 0.20.0 to 0.29.0. It now says what a claim test is, that a code change needs one (since 0.23.0), and that a weak one is a known limit. No probe or verdict changed.
 
