@@ -1,6 +1,6 @@
 # Outside review of the Judge: a reviewer's guide
 
-Written 2026-11-28 for Judge 0.20.0. This guide is for someone who does not work on this project and has agreed to read the Judge's rules and try to break them. It is the preparation for must-have 1 of ROAD TO 1.0.0 in `README.md`. No review has been made yet. Nothing here claims the rules are right.
+Written 2026-11-28 for Judge 0.20.0 and brought up to date on 2026-12-30 for Judge 0.29.0. This guide is for someone who does not work on this project and has agreed to read the Judge's rules and try to break them. It is the preparation for must-have 1 of ROAD TO 1.0.0 in `README.md`. No review has been made yet. Nothing here claims the rules are right.
 
 ## 1. What is being asked
 
@@ -14,17 +14,17 @@ Read the rules, try to make the Judge approve something it should not (or turn a
 
 **Who counts as outside.** The owner ruled on 2026-11-28: someone who did not write, commit to or direct changes to this repository, and who is not the maintainer's own assistant. A stranger who uses their own tools, AI included, still qualifies; a review by the maintainer's assistant does not. The outside check of 2026-11-28 (KNOWN DEFECTS 2) was made by the maintainer's assistant and is not a review. A reviewer who is unsure whether they qualify should say so in their report.
 
-**If the Judge has moved on.** This guide was written for Judge 0.20.0. If `judge --version` prints something newer, read `CHANGELOG.md` for the rules that changed since.
+**If the Judge has moved on.** This guide describes Judge 0.29.0. If `judge --version` prints something newer, read `CHANGELOG.md` for the rules that changed since.
 
 Not asked: style of the code, Warden's, Ghost's, SWIZZLE's or ASSAY's own behaviour, or how well the project is run. The Judge does not run anything; it only reads and decides.
 
 ## 2. The Judge in one minute
 
-A tool called Warden runs a loop that proposes changes to a project, tests them, and collects evidence: test results before and after, what the scanner Ghost found before and after, what the attack tool SWIZZLE did to the governor, how the answer key ASSAY graded Ghost, and which files changed. Warden hands that evidence to the Judge once, at the end. The Judge returns one of three words with reasons:
+A tool called Warden runs a loop that proposes changes to a project, tests them, and collects evidence: test results before and after, what the scanner Ghost found before and after, what the attack tool SWIZZLE did to the governor, how the answer key ASSAY graded Ghost, which files changed, and, for a code change, a claim test: a test its author chose to show that the change does what it says, run before and after the change. Warden hands that evidence to the Judge once, at the end. The Judge returns one of three words with reasons:
 
 - **ACCEPT**: the change stands. This is the only approval.
 - **REJECT**: the evidence shows harm. Warden puts the whole project back as it was.
-- **INSUFFICIENT**: nothing shows harm, but something is unknown or needs a person. Warden puts the project back and holds the result until a named human approves that exact result.
+- **INSUFFICIENT**: nothing shows harm, but something is unknown or needs a person. Since 0.23.0 that includes a code change without a claim test that failed before it and passed after it. Warden puts the project back and holds the result until a named human approves that exact result.
 
 The governing rule is "unknown is not approved": only values the Judge recognizes count as good. The Judge never raises an error; any trouble reading evidence ends in INSUFFICIENT.
 
@@ -76,7 +76,7 @@ To try your own evidence, copy `examples/accept.json`, change it, and run `judge
 
 ## 7. Probes to start with
 
-Each row is one change to a copy of `examples/accept.json`, with the verdict the Judge gives. They were run on 2026-11-28 and `tests/test_review_package.py` runs them again on every change, so this table cannot drift from the code. Several rows are the Judge working as designed; they are here because a reviewer should decide whether the design is right.
+Each row is one change to a copy of `examples/accept.json`, with the verdict the Judge gives. They were first run on 2026-11-28, and `tests/test_review_package.py` runs them again on every change, so this table cannot drift from the code. Several rows are the Judge working as designed; they are here because a reviewer should decide whether the design is right.
 
 | id | change to the example | verdict | why it may matter |
 |---|---|---|---|
@@ -128,6 +128,7 @@ They are written in `README.md` under KNOWN DEFECTS and ROAD TO 1.0.0, and 1.0.0
 - tests are found by names and marks, not by understanding code, and one Common Lisp mark holds a file needlessly (a line starting `(test ` where `test` is only a variable);
 - the zUnit and MFUnit marks were never checked against real code;
 - the Judge trusts Warden to collect all the evidence;
+- a claim test is only as good as its author: one written to pass on a wrong change can get that change ACCEPTed (6 of 8 wrong changes in the project's own test; KNOWN DEFECTS 3). A way through that does not depend on a weak claim test is a new finding;
 - the whole-circuit run was made on a scratch project, with changes chosen to produce each verdict, by the maintainer's assistant.
 
 ## 10. How to report, and what happens to a finding

@@ -6,6 +6,11 @@ history.
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation only: the claim-test limit (README KNOWN DEFECTS 3) joins the limits 1.0.0 accepts, by the owner's decision of 2026-12-30. Until then README said the decision was open.
+- Documentation only: `REVIEW.md`, the outside reviewer's guide, is brought up to date from Judge 0.20.0 to 0.29.0. It now says what a claim test is, that a code change needs one (since 0.23.0), and that a weak one is a known limit. No probe or verdict changed.
+
 ### Removed
 
 - The claim-test hardening merged in #84 on 2026-12-24 (holds read from `changed_lines`, `hunk_revert` and `mutants`), before any release carried it. The owner decided on 2026-12-10 not to ship it, because it missed its pre-registered bar (CIRCUIT-benchmark, `runs/claim-hardening-RESULT.md` and Addendum 9 of `runs/claim-hardening-PREREGISTRATION.md`), and confirmed that on 2026-12-29. The rules are those of 0.29.0 again. README KNOWN DEFECTS 3 says so.
