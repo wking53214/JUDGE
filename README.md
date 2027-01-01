@@ -141,10 +141,10 @@ judge --version
 judge decide examples/accept.json
 ```
 
-Only the Judge and its one runtime dependency, CNS, from the git URL (this installs the default branch):
+Only the Judge and its one runtime dependency, CNS, from the git URL (this installs the release tagged `v0.29.0`, not the default branch):
 
 ```bash
-pip install git+https://github.com/wking53214/JUDGE.git
+pip install git+https://github.com/wking53214/JUDGE.git@v0.29.0
 ```
 
 Without Warden (`pip install -e ".[test]"`) the tests that need it are skipped with a stated reason (`pytest -rs`). CI runs both ways, and its `warden` job sets `JUDGE_REQUIRE_WARDEN=1` so a missing Warden is a failure, not a skip. To run what CI's `lint` job runs, use `pip install -e ".[lint]"`, then `ruff check .` and `mypy`.
